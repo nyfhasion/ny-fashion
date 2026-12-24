@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111111">
+  <title>N/Y Fashion - Toko Fashion</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="script-otp.js" defer></script>
+</head>
+<body>
+  <header class="kepala">
+    <a class="logo" href="#beranda">N/Y <span>FASHION</span></a>
+    <nav class="menu">
+      <a href="#beranda">Beranda</a><a href="#produk">Produk</a>
+      <a href="#kategori">Kategori</a><a href="#tentang">Tentang Kami</a>
+    </nav>
+    <div class="menu-kanan">
+      <span id="status-akun" class="status-akun">Belum masuk</span>
+      <button id="tombol-masuk" class="link-button">Masuk</button>
+      <button id="tombol-keluar" class="link-button hidden">Keluar</button>
+      <button id="tombol-keranjang" class="link-button ikon-keranjang">Keranjang (0)</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="slider-banner" id="beranda">
+      <div class="daftar-banner">
+        <div class="slide-banner aktif" style="background-image:url('https://images.unsplash.com/photo-1713885753849-3d32cfd3dd6d?w=1400')">
+          <div class="lapisan-banner"></div><div class="isi-banner"><p>KOLEKSI PRIA</p><h1>Gaya Elegan<br>Setiap Hari</h1><span>Temukan pilihan pakaian pria untuk penampilan lebih percaya diri.</span><a href="#produk">Lihat Koleksi</a></div>
+        </div>
+        <div class="slide-banner" style="background-image:url('https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=1400')">
+          <div class="lapisan-banner"></div><div class="isi-banner"><p>KOLEKSI WANITA</p><h1>Tampil Anggun<br>Dengan Gaya Anda</h1><span>Lengkapi penampilan dengan koleksi fashion wanita pilihan.</span><a href="#produk">Lihat Koleksi</a></div>
+        </div>
+        <div class="slide-banner" style="background-image:url('https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=1400')">
+          <div class="lapisan-banner"></div><div class="isi-banner"><p>KOLEKSI SEPATU</p><h1>Langkah Nyaman<br>Lebih Bergaya</h1><span>Pilihan sepatu untuk melengkapi aktivitas dan penampilan Anda.</span><a href="#produk">Lihat Koleksi</a></div>
+        </div>
+        <div class="slide-banner" style="background-image:url('https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=1400')">
+          <div class="lapisan-banner"></div><div class="isi-banner"><p>TAS DAN AKSESORI</p><h1>Detail Kecil<br>Gaya Istimewa</h1><span>Temukan tas dan aksesori untuk melengkapi gaya Anda.</span><a href="#produk">Lihat Koleksi</a></div>
+        </div>
+        <div class="slide-banner" style="background-image:url('https://images.unsplash.com/photo-1705111890673-cdaf80be22de?w=1400')">
+          <div class="lapisan-banner"></div><div class="isi-banner"><p>KOLEKSI TERBARU</p><h1>Lengkapi Gaya Anda<br>Bersama N/Y Fashion</h1><span>Fashion pria dan wanita dalam satu tempat.</span><a href="#produk">Lihat Koleksi</a></div>
+        </div>
+      </div>
+      <div class="titik-banner">
+        <button class="titik aktif" data-banner="0" aria-label="Banner 1"></button>
+        <button class="titik" data-banner="1" aria-label="Banner 2"></button>
+        <button class="titik" data-banner="2" aria-label="Banner 3"></button>
+        <button class="titik" data-banner="3" aria-label="Banner 4"></button>
+        <button class="titik" data-banner="4" aria-label="Banner 5"></button>
+      </div>
+    </section>
+
+    <section class="kategori" id="kategori">
+      <h2>Kategori Pilihan</h2><p>Temukan produk sesuai gaya Anda</p>
+      <div class="daftar-kategori">
+        <button class="item-kategori" data-kategori="Pakaian Pria">Pakaian Pria</button>
+        <button class="item-kategori" data-kategori="Pakaian Wanita">Pakaian Wanita</button>
+        <button class="item-kategori" data-kategori="Sepatu">Sepatu</button>
+        <button class="item-kategori" data-kategori="Tas">Tas</button>
+        <button class="item-kategori" data-kategori="Topi">Topi</button>
+        <button class="item-kategori" data-kategori="Aksesori">Aksesori</button>
+        <button class="item-kategori" data-kategori="">Semua Produk</button>
+      </div>
+    </section>
+
+    <section class="produk" id="produk">
+      <h2>Produk Pilihan</h2><p>Koleksi pilihan N/Y Fashion</p>
+      <div class="baris-produk">
+        <input id="cari-produk" type="search" placeholder="Cari produk...">
+        <select id="filter-kategori">
+          <option value="">Semua kategori</option>
+          <option>Pakaian Pria</option><option>Pakaian Wanita</option>
+          <option>Sepatu</option><option>Tas</option><option>Topi</option><option>Aksesori</option>
+        </select>
+      </div>
+      <div class="daftar-produk" id="daftar-produk"><p class="pesan-produk">Memuat produk...</p></div>
+    </section>
+
+    <section class="panel-akun hidden" id="panel-admin">
+      <h2>Dashboard Administrator</h2>
+      <p>Kelola katalog produk dan pesanan N/Y Fashion.</p>
+      <div class="admin-grid">
+        <form id="form-produk" class="panel-form">
+          <h3 id="judul-form-produk">Tambah Produk</h3>
+          <input type="hidden" id="produk-id">
+          <label>Nama produk<input id="produk-nama" required maxlength="150"></label>
+          <label>Kategori
+            <select id="produk-kategori" required>
+              <option value="">Pilih kategori</option><option>Pakaian Pria</option>
+              <option>Pakaian Wanita</option><option>Sepatu</option><option>Tas</option>
+              <option>Topi</option><option>Aksesori</option>
+            </select>
+          </label>
+          <label>Harga (Rupiah)<input id="produk-harga" type="number" min="0" step="1" required></label>
+          <label>Stok<input id="produk-stok" type="number" min="0" step="1" required></label>
+          <label>Ukuran (opsional)<input id="produk-ukuran"></label>
+          <label>Kondisi/deskripsi<input id="produk-deskripsi"></label>
+          <label>Foto produk<input id="produk-foto" type="file" accept="image/*"></label>
+          <div class="tombol-baris"><button class="tombol-utama" type="submit">Simpan Produk</button><button class="tombol-sekunder" type="button" id="batal-edit">Batal</button></div>
+          <p id="pesan-admin" class="pesan-status" aria-live="polite"></p>
+        </form>
+        <div class="panel-form">
+          <h3>Daftar Pesanan</h3>
+          <div id="daftar-pesanan-admin">Memuat pesanan...</div>
+        </div>
+      </div>
+      <div class="panel-form panel-daftar-produk-admin">
+        <h3>Daftar Produk</h3>
+        <p class="keterangan-admin">Pilih produk untuk mengubah informasi atau menghapusnya dari katalog.</p>
+        <div id="daftar-produk-admin">Memuat produk...</div>
+      </div>
+    </section>
+
+    <section class="panel-akun hidden" id="panel-riwayat">
+      <h2>Riwayat Pesanan Saya</h2>
+      <div id="daftar-riwayat">Belum ada pesanan.</div>
+    </section>
+
+    <section class="tentang" id="tentang">
+      <h2>Tentang N/Y Fashion</h2>
+      <p>N/Y Fashion hadir sebagai toko fashion untuk pria dan wanita dengan pilihan pakaian, sepatu, tas, serta aksesori.</p>
+    </section>
+  </main>
+
+  <footer class="kaki"><h2>N/Y FASHION</h2><p>Toko Fashion Pilihan Anda</p><p>&copy; 2026 N/Y Fashion. Hak cipta dilindungi.</p></footer>
+
+  <dialog id="dialog-auth" class="dialog">
+    <form id="form-auth" method="dialog">
+      <button type="button" class="tutup-dialog" data-tutup="dialog-auth" aria-label="Tutup">×</button>
+      <h2 id="judul-auth">Masuk</h2>
+      <div id="field-nama" class="hidden"><label>Nama lengkap<input id="auth-nama" autocomplete="name"></label></div>
+      <label>Email<input id="auth-email" type="email" autocomplete="email" required></label>
+      <label>Password<input id="auth-password" type="password" minlength="6" autocomplete="current-password" required></label>
+      <button id="submit-auth" class="tombol-utama full" type="submit">Masuk</button>
+      <button id="lupa-password" class="link-button full" type="button">Lupa Password?</button>
+      <div id="field-otp-recovery" class="hidden">
+        <label>Kode OTP 6 digit
+          <input id="auth-otp-recovery" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
+        </label>
+        <button id="verifikasi-otp-recovery" class="tombol-utama full" type="button">Verifikasi Kode OTP</button>
+        <button id="kirim-ulang-otp-recovery" class="link-button full" type="button">Kirim Ulang Kode</button>
+      </div>
+      <button id="ganti-mode-auth" class="link-button full" type="button">Belum punya akun? Daftar</button>
+      <p id="pesan-auth" class="pesan-status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <dialog id="dialog-reset-password" class="dialog">
+    <form id="form-reset-password">
+      <button type="button" class="tutup-dialog" data-tutup="dialog-reset-password" aria-label="Tutup">×</button>
+      <h2>Buat Password Baru</h2>
+      <p>Masukkan password baru untuk akun N/Y Fashion kamu.</p>
+      <label>Password baru
+        <input id="password-baru" type="password" minlength="6" autocomplete="new-password" required>
+      </label>
+      <label>Ulangi password baru
+        <input id="ulangi-password-baru" type="password" minlength="6" autocomplete="new-password" required>
+      </label>
+      <button id="submit-reset-password" class="tombol-utama full" type="submit">Simpan Password Baru</button>
+      <p id="pesan-reset-password" class="pesan-status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <dialog id="dialog-keranjang" class="dialog dialog-lebar">
+    <div class="dialog-konten">
+      <button type="button" class="tutup-dialog" data-tutup="dialog-keranjang" aria-label="Tutup">×</button>
+      <h2>Keranjang Belanja</h2>
+      <div id="isi-keranjang"></div>
+      <div class="total-keranjang" id="total-keranjang"></div>
+      <form id="form-checkout">
+        <h3>Informasi Pengiriman</h3>
+        <label>Nama penerima<input id="checkout-nama" required></label>
+        <label>Nomor WhatsApp<input id="checkout-telepon" type="tel" required></label>
+        <label>Alamat lengkap<textarea id="checkout-alamat" rows="3" required></textarea></label>
+        <label>Metode pengiriman<input id="checkout-pengiriman" placeholder="Contoh: Kurir / ekspedisi" required></label>
+        <button class="tombol-utama full" type="submit">Buat Pesanan</button>
+        <p id="pesan-checkout" class="pesan-status" aria-live="polite"></p>
+      </form>
+    </div>
+  </dialog>
+  <div id="notifikasi" class="notifikasi" role="status" aria-live="polite"></div>
+</body>
+</html>
