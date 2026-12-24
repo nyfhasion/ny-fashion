@@ -1,0 +1,497 @@
+// N/Y FASHION - INTEGRASI SUPABASE
+// Publishable key aman digunakan di frontend. Jangan pernah memasukkan service_role key.
+const SUPABASE_URL = "https://mgrfkgyqlkxppcikpirz.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wyyCto2AX8EsVwmDdEqOEg_Y6uv0Zhc";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const BUCKET_FOTO = "product-images";
+
+let pengguna = null;
+let profil = null;
+let daftarProduk = [];
+let keranjang = JSON.parse(localStorage.getItem("nyf_keranjang") || "[]");
+let modeDaftar = false;
+let bannerAktif = 0;
+let waktuBanner = null;
+let kategoriAktif = "";
+
+const el = (id) => document.getElementById(id);
+const rupiah = (angka) => new Intl.NumberFormat("id-ID", {
+  style: "currency", currency: "IDR", maximumFractionDigits: 0
+}).format(Number(angka || 0));
+
+function beriPesan(teks, target = "notifikasi", error = false) {
+  const node = el(target);
+  if (!node) return;
+  node.textContent = teks;
+  node.classList.toggle("error", error);
+  if (target === "notifikasi") {
+    node.classList.add("tampil");
+    setTimeout(() => node.classList.remove("tampil"), 3500);
+  }
+}
+
+function simpanKeranjang() {
+  localStorage.setItem("nyf_keranjang", JSON.stringify(keranjang));
+  perbaruiTombolKeranjang();
+}
+
+function perbaruiTombolKeranjang() {
+  const jumlah = keranjang.reduce((total, item) => total + item.quantity, 0);
+  el("tombol-keranjang").textContent = `Keranjang (${jumlah})`;
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[c]);
+}
+
+async function muatProduk() {
+  const wadah = el("daftar-produk");
+  wadah.innerHTML = '<p class="pesan-produk">Memuat produk...</p>';
+  const { data, error } = await db.from("products")
+    .select("id,name,description,category,price,stock,size,image_url,is_active")
+    .eq("is_active", true).order("created_at", { ascending: false });
+
+  if (error) {
+    wadah.innerHTML = '<p class="pesan-produk">Produk belum dapat dimuat. Periksa koneksi database dan kebijakan RLS.</p>';
+    console.error(error);
+    return;
+  }
+  daftarProduk = data || [];
+  tampilkanProduk();
+}
+
+function tampilkanProduk() {
+  const wadah = el("daftar-produk");
+  const cari = (el("cari-produk").value || "").toLowerCase().trim();
+  const kategori = kategoriAktif || el("filter-kategori").value;
+  const hasil = daftarProduk.filter(p =>
+    (!kategori || p.category === kategori) &&
+    (!cari || p.name.toLowerCase().includes(cari) || (p.description || "").toLowerCase().includes(cari))
+  );
+
+  if (!hasil.length) {
+    wadah.innerHTML = '<p class="pesan-produk">Belum ada produk yang cocok. Produk dapat ditambahkan melalui dashboard administrator.</p>';
+    return;
+  }
+
+  wadah.innerHTML = hasil.map(p => `
+    <article class="kartu-produk">
+      <img src="${escapeHTML(p.image_url || "https://placehold.co/600x500?text=N%2FY+Fashion")}" alt="${escapeHTML(p.name)}" loading="lazy">
+      <div class="info-produk">
+        <p class="kategori-produk">${escapeHTML(p.category)}</p>
+        <h3>${escapeHTML(p.name)}</h3>
+        <p class="harga-produk">${rupiah(p.price)}</p>
+        <p class="stok-produk">${Number(p.stock) > 0 ? `Stok: ${Number(p.stock)}` : "Stok habis"}</p>
+        <button class="tombol-beli" data-tambah="${p.id}" ${Number(p.stock) <= 0 ? "disabled" : ""}>Tambah ke Keranjang</button>
+      </div>
+    </article>`).join("");
+
+  wadah.querySelectorAll("[data-tambah]").forEach(btn => {
+    btn.addEventListener("click", () => tambahKeranjang(btn.dataset.tambah));
+  });
+}
+
+function tambahKeranjang(id) {
+  const produk = daftarProduk.find(p => p.id === id);
+  if (!produk || Number(produk.stock) < 1) return beriPesan("Produk sedang tidak tersedia.");
+  const ada = keranjang.find(item => item.product_id === id);
+  if (ada) {
+    if (ada.quantity >= Number(produk.stock)) return beriPesan("Jumlah melebihi stok tersedia.", "notifikasi", true);
+    ada.quantity += 1;
+  } else {
+    keranjang.push({ product_id: id, quantity: 1 });
+  }
+  simpanKeranjang();
+  beriPesan(`${produk.name} ditambahkan ke keranjang.`);
+}
+
+function renderKeranjang() {
+  const wadah = el("isi-keranjang");
+  if (!keranjang.length) {
+    wadah.innerHTML = '<p>Keranjang masih kosong.</p>';
+    el("total-keranjang").textContent = "";
+    return;
+  }
+  let total = 0;
+  wadah.innerHTML = keranjang.map(item => {
+    const p = daftarProduk.find(x => x.id === item.product_id);
+    if (!p) return "";
+    total += Number(p.price) * item.quantity;
+    return `<div class="baris-keranjang">
+      <div><strong>${escapeHTML(p.name)}</strong><small>${rupiah(p.price)} × ${item.quantity}</small></div>
+      <div class="kontrol-jumlah">
+        <button type="button" data-kurang="${p.id}" aria-label="Kurangi">−</button>
+        <span>${item.quantity}</span>
+        <button type="button" data-tambahjumlah="${p.id}" aria-label="Tambah">+</button>
+        <button type="button" class="hapus-item" data-hapus="${p.id}">Hapus</button>
+      </div></div>`;
+  }).join("");
+  el("total-keranjang").textContent = `Perkiraan total: ${rupiah(total)} (total final dihitung ulang oleh database)`;
+  wadah.querySelectorAll("[data-kurang]").forEach(b => b.onclick = () => ubahJumlah(b.dataset.kurang, -1));
+  wadah.querySelectorAll("[data-tambahjumlah]").forEach(b => b.onclick = () => ubahJumlah(b.dataset.tambahjumlah, 1));
+  wadah.querySelectorAll("[data-hapus]").forEach(b => b.onclick = () => {
+    keranjang = keranjang.filter(x => x.product_id !== b.dataset.hapus);
+    simpanKeranjang(); renderKeranjang();
+  });
+}
+
+function ubahJumlah(id, delta) {
+  const item = keranjang.find(x => x.product_id === id);
+  const produk = daftarProduk.find(x => x.id === id);
+  if (!item || !produk) return;
+  item.quantity += delta;
+  if (item.quantity <= 0) keranjang = keranjang.filter(x => x.product_id !== id);
+  if (item && item.quantity > Number(produk.stock)) {
+    item.quantity = Number(produk.stock);
+    beriPesan("Jumlah tidak boleh melebihi stok tersedia.", "notifikasi", true);
+  }
+  simpanKeranjang(); renderKeranjang();
+}
+
+async function muatSesi() {
+  const { data: { session } } = await db.auth.getSession();
+  pengguna = session?.user || null;
+  await perbaruiStatusAkun();
+}
+
+async function perbaruiStatusAkun() {
+  profil = null;
+  if (pengguna) {
+    const { data, error } = await db.from("profiles")
+      .select("id,full_name,role").eq("id", pengguna.id).maybeSingle();
+    if (!error) profil = data;
+  }
+  el("status-akun").textContent = pengguna ? (profil?.full_name || pengguna.email) : "Belum masuk";
+  el("tombol-masuk").classList.toggle("hidden", !!pengguna);
+  el("tombol-keluar").classList.toggle("hidden", !pengguna);
+  el("panel-admin").classList.toggle("hidden", profil?.role !== "admin");
+  el("panel-riwayat").classList.toggle("hidden", !pengguna);
+  if (profil?.role === "admin") {
+    await muatPesananAdmin();
+    await muatProdukAdmin();
+  }
+  if (pengguna) await muatRiwayat();
+}
+
+function bukaAuth() {
+  modeDaftar = false;
+  perbaruiModeAuth();
+  el("pesan-auth").textContent = "";
+  el("dialog-auth").showModal();
+}
+function perbaruiModeAuth() {
+  el("judul-auth").textContent = modeDaftar ? "Buat Akun" : "Masuk";
+  el("field-nama").classList.toggle("hidden", !modeDaftar);
+  el("auth-nama").required = modeDaftar;
+  el("submit-auth").textContent = modeDaftar ? "Daftar" : "Masuk";
+  el("ganti-mode-auth").textContent = modeDaftar ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar";
+}
+
+async function prosesAuth(event) {
+  event.preventDefault();
+  const email = el("auth-email").value.trim();
+  const password = el("auth-password").value;
+  el("submit-auth").disabled = true;
+  try {
+    let result;
+    if (modeDaftar) {
+      result = await db.auth.signUp({
+        email, password,
+        options: { data: { full_name: el("auth-nama").value.trim() } }
+      });
+      if (!result.error && !result.data.session) {
+        beriPesan("Pendaftaran berhasil. Periksa email untuk konfirmasi akun.", "pesan-auth");
+        return;
+      }
+    } else {
+      result = await db.auth.signInWithPassword({ email, password });
+    }
+    if (result.error) throw result.error;
+    pengguna = result.data.user;
+    el("dialog-auth").close();
+    await perbaruiStatusAkun();
+    beriPesan(modeDaftar ? "Akun berhasil dibuat." : "Berhasil masuk.");
+  } catch (err) {
+    beriPesan(err.message || "Autentikasi gagal.", "pesan-auth", true);
+  } finally {
+    el("submit-auth").disabled = false;
+  }
+}
+
+async function prosesKeluar() {
+  const { error } = await db.auth.signOut();
+  if (error) return beriPesan(error.message, "notifikasi", true);
+  pengguna = null; profil = null;
+  await perbaruiStatusAkun();
+  beriPesan("Kamu sudah keluar.");
+}
+
+async function prosesCheckout(event) {
+  event.preventDefault();
+  if (!pengguna) {
+    el("dialog-keranjang").close(); bukaAuth();
+    return beriPesan("Masuk terlebih dahulu untuk membuat pesanan.");
+  }
+  if (!keranjang.length) return beriPesan("Keranjang masih kosong.", "pesan-checkout", true);
+  const tombol = el("form-checkout").querySelector('button[type="submit"]');
+  tombol.disabled = true;
+  beriPesan("Sedang membuat pesanan...", "pesan-checkout");
+  try {
+    const { data, error } = await db.rpc("create_marketplace_order", {
+      p_items: keranjang,
+      p_customer_name: el("checkout-nama").value.trim(),
+      p_customer_phone: el("checkout-telepon").value.trim(),
+      p_customer_address: el("checkout-alamat").value.trim(),
+      p_shipping_method: el("checkout-pengiriman").value.trim()
+    });
+    if (error) throw error;
+    keranjang = [];
+    simpanKeranjang();
+    el("form-checkout").reset();
+    el("dialog-keranjang").close();
+    await muatProduk();
+    await muatRiwayat();
+    beriPesan(`Pesanan berhasil dibuat. Nomor pesanan: ${data}`);
+  } catch (err) {
+    beriPesan(err.message || "Checkout gagal.", "pesan-checkout", true);
+  } finally {
+    tombol.disabled = false;
+  }
+}
+
+async function muatRiwayat() {
+  if (!pengguna) return;
+  const { data, error } = await db.from("orders")
+    .select("id,created_at,total,status,order_items(product_name,price,quantity,subtotal)")
+    .order("created_at", { ascending: false });
+  if (error) {
+    el("daftar-riwayat").textContent = "Riwayat pesanan belum dapat dimuat.";
+    console.error(error); return;
+  }
+  if (!data?.length) {
+    el("daftar-riwayat").textContent = "Belum ada pesanan.";
+    return;
+  }
+  el("daftar-riwayat").innerHTML = data.map(o => `
+    <article class="pesanan-card"><strong>Pesanan ${escapeHTML(o.id.slice(0, 8))}</strong>
+    <span>${new Date(o.created_at).toLocaleString("id-ID")}</span>
+    <span>Status: ${escapeHTML(o.status)}</span><strong>${rupiah(o.total)}</strong>
+    <ul>${(o.order_items || []).map(i => `<li>${escapeHTML(i.product_name)} × ${i.quantity} — ${rupiah(i.subtotal)}</li>`).join("")}</ul></article>`).join("");
+}
+
+async function muatPesananAdmin() {
+  const box = el("daftar-pesanan-admin");
+  const { data, error } = await db.from("orders")
+    .select("id,customer_name,customer_phone,total,status,created_at")
+    .order("created_at", { ascending: false }).limit(50);
+  if (error) { box.textContent = "Pesanan belum dapat dimuat."; console.error(error); return; }
+  if (!data?.length) { box.textContent = "Belum ada pesanan masuk."; return; }
+  box.innerHTML = data.map(o => `
+    <article class="pesanan-card">
+      <strong>${escapeHTML(o.customer_name)}</strong>
+      <span>${escapeHTML(o.customer_phone)} · ${new Date(o.created_at).toLocaleString("id-ID")}</span>
+      <strong>${rupiah(o.total)}</strong>
+      <label>Status pesanan
+        <select data-status-order="${o.id}">
+          ${["pending","confirmed","processing","shipped","completed","cancelled"].map(s => `<option value="${s}" ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
+        </select>
+      </label>
+    </article>`).join("");
+  box.querySelectorAll("[data-status-order]").forEach(select => {
+    select.addEventListener("change", async () => {
+      const { error } = await db.from("orders").update({ status: select.value, updated_at: new Date().toISOString() }).eq("id", select.dataset.statusOrder);
+      if (error) { beriPesan(error.message, "notifikasi", true); return; }
+      beriPesan("Status pesanan diperbarui.");
+    });
+  });
+}
+
+function resetFormProduk() {
+  el("form-produk").reset();
+  el("produk-id").value = "";
+  el("judul-form-produk").textContent = "Tambah Produk";
+}
+
+async function muatProdukAdmin() {
+  if (profil?.role !== "admin") return;
+  const box = el("daftar-produk-admin");
+  if (!box) return;
+  box.textContent = "Memuat produk...";
+  const { data, error } = await db.from("products")
+    .select("id,name,category,price,stock,size,description,image_url,is_active")
+    .order("created_at", { ascending: false });
+  if (error) {
+    box.textContent = "Daftar produk belum dapat dimuat.";
+    console.error(error);
+    return;
+  }
+  tampilkanProdukAdmin(data || []);
+}
+
+function tampilkanProdukAdmin(produk) {
+  const box = el("daftar-produk-admin");
+  if (!box) return;
+  if (!produk.length) {
+    box.innerHTML = '<p class="pesan-produk">Belum ada produk di database.</p>';
+    return;
+  }
+  box.innerHTML = produk.map(p => `
+    <article class="produk-admin-card">
+      <div class="produk-admin-info">
+        ${p.image_url ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}">` : ""}
+        <div>
+          <strong>${escapeHTML(p.name)}</strong>
+          <span>${escapeHTML(p.category)} · ${rupiah(p.price)} · Stok: ${Number(p.stock)}</span>
+          <small class="${p.is_active ? "status-aktif" : "status-nonaktif"}">${p.is_active ? "Tampil di katalog" : "Disembunyikan"}</small>
+        </div>
+      </div>
+      <div class="tombol-baris">
+        <button type="button" class="tombol-utama" data-edit-produk="${escapeHTML(p.id)}">Edit</button>
+        <button type="button" class="tombol-hapus" data-hapus-produk="${escapeHTML(p.id)}">Hapus</button>
+      </div>
+    </article>`).join("");
+
+  box.querySelectorAll("[data-edit-produk]").forEach(button => {
+    button.addEventListener("click", () => {
+      const p = produk.find(item => item.id === button.dataset.editProduk);
+      if (!p) return;
+      el("produk-id").value = p.id;
+      el("produk-nama").value = p.name || "";
+      el("produk-kategori").value = p.category || "";
+      el("produk-harga").value = p.price ?? "";
+      el("produk-stok").value = p.stock ?? 0;
+      el("produk-ukuran").value = p.size || "";
+      el("produk-deskripsi").value = p.description || "";
+      el("produk-foto").value = "";
+      el("judul-form-produk").textContent = "Edit Produk";
+      beriPesan("Ubah data yang diperlukan. Foto lama tetap dipakai jika tidak memilih foto baru.", "pesan-admin");
+      el("form-produk").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+
+  box.querySelectorAll("[data-hapus-produk]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const p = produk.find(item => item.id === button.dataset.hapusProduk);
+      if (!p || !confirm(`Hapus produk "${p.name}" dari katalog? Tindakan ini tidak dapat dibatalkan.`)) return;
+      button.disabled = true;
+      // Nonaktifkan produk, jangan menghapus baris database yang mungkin
+      // masih dirujuk oleh riwayat order_items.
+      const { error } = await db.from("products")
+        .update({ is_active: false }).eq("id", p.id);
+      if (error) {
+        button.disabled = false;
+        beriPesan(error.message || "Produk gagal dihapus dari katalog.", "notifikasi", true);
+        return;
+      }
+      if (el("produk-id").value === p.id) resetFormProduk();
+      await muatProduk();
+      await muatProdukAdmin();
+      beriPesan("Produk disembunyikan dari katalog. Riwayat transaksi tetap aman.");
+    });
+  });
+}
+
+async function simpanProduk(event) {
+  event.preventDefault();
+  if (profil?.role !== "admin") return beriPesan("Akses administrator diperlukan.", "pesan-admin", true);
+  const id = el("produk-id").value;
+  const namaFile = el("produk-foto").files[0];
+  const record = {
+    name: el("produk-nama").value.trim(),
+    category: el("produk-kategori").value,
+    price: Number(el("produk-harga").value),
+    stock: Number(el("produk-stok").value),
+    size: el("produk-ukuran").value.trim() || null,
+    description: el("produk-deskripsi").value.trim() || null,
+    is_active: true
+  };
+  if (!record.name || !record.category || !Number.isFinite(record.price) || record.price < 0 || !Number.isInteger(record.stock) || record.stock < 0) {
+    return beriPesan("Periksa nama, kategori, harga, dan stok.", "pesan-admin", true);
+  }
+  const tombol = el("form-produk").querySelector('button[type="submit"]');
+  tombol.disabled = true;
+  try {
+    if (namaFile) {
+      const ekstensi = namaFile.name.split(".").pop().toLowerCase();
+      const path = `${crypto.randomUUID()}.${ekstensi}`;
+      const { error: uploadError } = await db.storage.from(BUCKET_FOTO).upload(path, namaFile, {
+        upsert: false, contentType: namaFile.type
+      });
+      if (uploadError) throw uploadError;
+      const { data: urlData } = db.storage.from(BUCKET_FOTO).getPublicUrl(path);
+      record.image_url = urlData.publicUrl;
+    }
+    let result;
+    if (id) result = await db.from("products").update(record).eq("id", id);
+    else result = await db.from("products").insert(record);
+    if (result.error) throw result.error;
+    resetFormProduk();
+    await muatProduk();
+    await muatProdukAdmin();
+    beriPesan("Produk berhasil disimpan.", "pesan-admin");
+  } catch (err) {
+    beriPesan(err.message || "Produk gagal disimpan.", "pesan-admin", true);
+  } finally {
+    tombol.disabled = false;
+  }
+}
+
+async function muatBanner() {
+  const semua = document.querySelectorAll(".slide-banner");
+  const titik = document.querySelectorAll(".titik-banner .titik");
+  if (!semua.length) return;
+  semua.forEach((b, i) => b.classList.toggle("aktif", i === bannerAktif));
+  titik.forEach((b, i) => b.classList.toggle("aktif", i === bannerAktif));
+}
+function pilihBanner(nomor) {
+  bannerAktif = nomor;
+  muatBanner();
+  mulaiOtomatisBanner();
+}
+function mulaiOtomatisBanner() {
+  clearInterval(waktuBanner);
+  waktuBanner = setInterval(() => pilihBanner((bannerAktif + 1) % 5), 5000);
+}
+
+function pasangEvent() {
+  el("tombol-masuk").addEventListener("click", bukaAuth);
+  el("tombol-keluar").addEventListener("click", prosesKeluar);
+  el("tombol-keranjang").addEventListener("click", () => {
+    renderKeranjang();
+    el("dialog-keranjang").showModal();
+  });
+  el("form-auth").addEventListener("submit", prosesAuth);
+  el("ganti-mode-auth").addEventListener("click", () => { modeDaftar = !modeDaftar; perbaruiModeAuth(); });
+  el("form-checkout").addEventListener("submit", prosesCheckout);
+  el("form-produk").addEventListener("submit", simpanProduk);
+  el("batal-edit").addEventListener("click", resetFormProduk);
+  el("cari-produk").addEventListener("input", tampilkanProduk);
+  el("filter-kategori").addEventListener("change", () => { kategoriAktif = ""; tampilkanProduk(); });
+  document.querySelectorAll("[data-kategori]").forEach(b => b.addEventListener("click", () => {
+    kategoriAktif = b.dataset.kategori;
+    el("filter-kategori").value = kategoriAktif;
+    tampilkanProduk();
+    el("produk").scrollIntoView({ behavior: "smooth" });
+  }));
+  document.querySelectorAll("[data-banner]").forEach(b => b.addEventListener("click", () => pilihBanner(Number(b.dataset.banner))));
+  document.querySelectorAll("[data-tutup]").forEach(b => b.addEventListener("click", () => el(b.dataset.tutup).close()));
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  pasangEvent();
+  simpanKeranjang();
+  mulaiOtomatisBanner();
+  await muatProduk();
+  await muatSesi();
+  db.auth.onAuthStateChange((_event, session) => {
+    // Jalankan pembaruan setelah callback autentikasi selesai agar tidak
+    // membuat permintaan Supabase bersarang di dalam callback ini.
+  setTimeout(async () => {
+      pengguna = session?.user || null;
+      await perbaruiStatusAkun();
+    }, 0);
+  });
+});
