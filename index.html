@@ -134,8 +134,32 @@
       <label>Email<input id="auth-email" type="email" autocomplete="email" required></label>
       <label>Password<input id="auth-password" type="password" minlength="6" autocomplete="current-password" required></label>
       <button id="submit-auth" class="tombol-utama full" type="submit">Masuk</button>
+      <button id="lupa-password" class="link-button full" type="button">Lupa Password?</button>
+      <div id="field-otp-recovery" class="hidden">
+        <label>Kode OTP 6 digit
+          <input id="auth-otp-recovery" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
+        </label>
+        <button id="verifikasi-otp-recovery" class="tombol-utama full" type="button">Verifikasi Kode OTP</button>
+        <button id="kirim-ulang-otp-recovery" class="link-button full" type="button">Kirim Ulang Kode</button>
+      </div>
       <button id="ganti-mode-auth" class="link-button full" type="button">Belum punya akun? Daftar</button>
       <p id="pesan-auth" class="pesan-status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <dialog id="dialog-reset-password" class="dialog">
+    <form id="form-reset-password">
+      <button type="button" class="tutup-dialog" data-tutup="dialog-reset-password" aria-label="Tutup">×</button>
+      <h2>Buat Password Baru</h2>
+      <p>Masukkan password baru untuk akun N/Y Fashion kamu.</p>
+      <label>Password baru
+        <input id="password-baru" type="password" minlength="6" autocomplete="new-password" required>
+      </label>
+      <label>Ulangi password baru
+        <input id="ulangi-password-baru" type="password" minlength="6" autocomplete="new-password" required>
+      </label>
+      <button id="submit-reset-password" class="tombol-utama full" type="submit">Simpan Password Baru</button>
+      <p id="pesan-reset-password" class="pesan-status" aria-live="polite"></p>
     </form>
   </dialog>
 
