@@ -11,6 +11,7 @@ let profil = null;
 let daftarProduk = [];
 let keranjang = JSON.parse(localStorage.getItem("nyf_keranjang") || "[]");
 let modeDaftar = false;
+let emailRecoveryOtp = "";
 let bannerAktif = 0;
 let waktuBanner = null;
 let kategoriAktif = "";
@@ -178,7 +179,10 @@ async function perbaruiStatusAkun() {
 
 function bukaAuth() {
   modeDaftar = false;
+  emailRecoveryOtp = "";
   perbaruiModeAuth();
+  el("field-otp-recovery").classList.add("hidden");
+  el("auth-otp-recovery").value = "";
   el("pesan-auth").textContent = "";
   el("dialog-auth").showModal();
 }
@@ -188,6 +192,100 @@ function perbaruiModeAuth() {
   el("auth-nama").required = modeDaftar;
   el("submit-auth").textContent = modeDaftar ? "Daftar" : "Masuk";
   el("ganti-mode-auth").textContent = modeDaftar ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar";
+  el("lupa-password").classList.toggle("hidden", modeDaftar);
+}
+
+async function prosesLupaPassword() {
+  const email = el("auth-email").value.trim();
+  if (!email) {
+    beriPesan("Masukkan alamat email akun terlebih dahulu.", "pesan-auth", true);
+    el("auth-email").focus();
+    return;
+  }
+
+  const tombol = el("lupa-password");
+  tombol.disabled = true;
+  beriPesan("Sedang mengirim kode OTP ke email...", "pesan-auth");
+  try {
+    const { error } = await db.auth.resetPasswordForEmail(email);
+    if (error) throw error;
+
+    emailRecoveryOtp = email;
+    el("field-otp-recovery").classList.remove("hidden");
+    el("auth-otp-recovery").value = "";
+    el("auth-otp-recovery").focus();
+    beriPesan("Jika email terdaftar, kode OTP telah diminta. Periksa inbox dan folder spam.", "pesan-auth");
+  } catch (err) {
+    beriPesan(err.message || "Kode OTP gagal dikirim. Periksa email dan konfigurasi SMTP.", "pesan-auth", true);
+  } finally {
+    tombol.disabled = false;
+  }
+}
+
+async function verifikasiOtpRecovery() {
+  const email = el("auth-email").value.trim();
+  const token = el("auth-otp-recovery").value.trim();
+
+  if (!email || email !== emailRecoveryOtp) {
+    beriPesan("Gunakan email yang sama dengan email tujuan OTP.", "pesan-auth", true);
+    return;
+  }
+  if (!/^\\d{6}$/.test(token)) {
+    beriPesan("Masukkan kode OTP tepat 6 digit.", "pesan-auth", true);
+    el("auth-otp-recovery").focus();
+    return;
+  }
+
+  const tombol = el("verifikasi-otp-recovery");
+  tombol.disabled = true;
+  beriPesan("Memverifikasi kode OTP...", "pesan-auth");
+  try {
+    const { error } = await db.auth.verifyOtp({
+      email,
+      token,
+      type: "recovery"
+    });
+    if (error) throw error;
+
+    el("dialog-auth").close();
+    el("form-reset-password").reset();
+    el("pesan-reset-password").textContent = "";
+    el("dialog-reset-password").showModal();
+  } catch (err) {
+    beriPesan(err.message || "Kode OTP tidak valid atau sudah kedaluwarsa.", "pesan-auth", true);
+  } finally {
+    tombol.disabled = false;
+  }
+}
+
+async function prosesResetPassword(event) {
+  event.preventDefault();
+  const password = el("password-baru").value;
+  const ulangi = el("ulangi-password-baru").value;
+
+  if (password.length < 6) {
+    beriPesan("Password minimal 6 karakter.", "pesan-reset-password", true);
+    return;
+  }
+  if (password !== ulangi) {
+    beriPesan("Kedua password tidak sama.", "pesan-reset-password", true);
+    return;
+  }
+
+  const tombol = el("submit-reset-password");
+  tombol.disabled = true;
+  beriPesan("Sedang memperbarui password...", "pesan-reset-password");
+  try {
+    const { error } = await db.auth.updateUser({ password });
+    if (error) throw error;
+    el("form-reset-password").reset();
+    el("dialog-reset-password").close();
+    beriPesan("Password berhasil diperbarui. Kamu dapat menggunakan password baru untuk masuk.");
+  } catch (err) {
+    beriPesan(err.message || "Password gagal diperbarui. Ulangi proses verifikasi OTP.", "pesan-reset-password", true);
+  } finally {
+    tombol.disabled = false;
+  }
 }
 
 async function prosesAuth(event) {
@@ -464,7 +562,11 @@ function pasangEvent() {
     el("dialog-keranjang").showModal();
   });
   el("form-auth").addEventListener("submit", prosesAuth);
+  el("lupa-password").addEventListener("click", prosesLupaPassword);
+  el("verifikasi-otp-recovery").addEventListener("click", verifikasiOtpRecovery);
+  el("kirim-ulang-otp-recovery").addEventListener("click", prosesLupaPassword);
   el("ganti-mode-auth").addEventListener("click", () => { modeDaftar = !modeDaftar; perbaruiModeAuth(); });
+  el("form-reset-password").addEventListener("submit", prosesResetPassword);
   el("form-checkout").addEventListener("submit", prosesCheckout);
   el("form-produk").addEventListener("submit", simpanProduk);
   el("batal-edit").addEventListener("click", resetFormProduk);
@@ -486,12 +588,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   mulaiOtomatisBanner();
   await muatProduk();
   await muatSesi();
-  db.auth.onAuthStateChange((_event, session) => {
+  db.auth.onAuthStateChange((event, session) => {
     // Jalankan pembaruan setelah callback autentikasi selesai agar tidak
     // membuat permintaan Supabase bersarang di dalam callback ini.
-  setTimeout(async () => {
+    setTimeout(async () => {
       pengguna = session?.user || null;
       await perbaruiStatusAkun();
+
+      if (event === "PASSWORD_RECOVERY") {
+        el("pesan-reset-password").textContent = "";
+        if (!el("dialog-reset-password").open) {
+          el("dialog-reset-password").showModal();
+        }
+      }
     }, 0);
   });
 });
+      
