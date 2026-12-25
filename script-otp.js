@@ -11,7 +11,6 @@ let profil = null;
 let daftarProduk = [];
 let keranjang = JSON.parse(localStorage.getItem("nyf_keranjang") || "[]");
 let modeDaftar = false;
-let emailRecoveryOtp = "";
 let bannerAktif = 0;
 let waktuBanner = null;
 let kategoriAktif = "";
@@ -179,10 +178,7 @@ async function perbaruiStatusAkun() {
 
 function bukaAuth() {
   modeDaftar = false;
-  emailRecoveryOtp = "";
   perbaruiModeAuth();
-  el("field-otp-recovery").classList.add("hidden");
-  el("auth-otp-recovery").value = "";
   el("pesan-auth").textContent = "";
   el("dialog-auth").showModal();
 }
@@ -197,26 +193,30 @@ function perbaruiModeAuth() {
 
 async function prosesLupaPassword() {
   const email = el("auth-email").value.trim();
+
   if (!email) {
-    beriPesan("Masukkan alamat email akun terlebih dahulu.", "pesan-auth", true);
+    beriPesan("Masukkan alamat email akun Anda.");
     el("auth-email").focus();
     return;
   }
 
   const tombol = el("lupa-password");
   tombol.disabled = true;
-  beriPesan("Sedang mengirim kode OTP ke email...", "pesan-auth");
+
+  beriPesan("Sedang mengirim kode OTP...");
+
   try {
     const { error } = await db.auth.resetPasswordForEmail(email);
+
     if (error) throw error;
 
-    emailRecoveryOtp = email;
     el("field-otp-recovery").classList.remove("hidden");
     el("auth-otp-recovery").value = "";
-    el("auth-otp-recovery").focus();
-    beriPesan("Kode OTP 6 digit telah diminta. Periksa inbox dan folder spam email Anda.", "pesan-auth");
+
+    beriPesan("Kode pemulihan telah dikirim. Periksa email Anda.");
+
   } catch (err) {
-    beriPesan(err.message || "Kode OTP gagal dikirim. Periksa email dan konfigurasi SMTP.", "pesan-auth", true);
+    beriPesan(err.message || "Gagal mengirim kode OTP.");
   } finally {
     tombol.disabled = false;
   }
@@ -226,59 +226,92 @@ async function verifikasiOtpRecovery() {
   const email = el("auth-email").value.trim();
   const token = el("auth-otp-recovery").value.trim();
 
-  if (!email || email !== emailRecoveryOtp) {
-    beriPesan("Gunakan email yang sama dengan email tujuan OTP.", "pesan-auth", true);
-    return;
-  }
-  if (!/^\d{6}$/.test(token)) {
-    beriPesan("Masukkan kode OTP tepat 6 digit.", "pesan-auth", true);
-    el("auth-otp-recovery").focus();
+  if (!email || !token) {
+    beriPesan("Masukkan email dan kode OTP.");
     return;
   }
 
   const tombol = el("verifikasi-otp-recovery");
   tombol.disabled = true;
-  beriPesan("Memverifikasi kode OTP...", "pesan-auth");
+
   try {
-    const { error } = await db.auth.verifyOtp({ email, token, type: "recovery" });
+    const { error } = await db.auth.verifyOtp({
+      email: email,
+      token: token,
+      type: "recovery"
+    });
+
     if (error) throw error;
 
     el("dialog-auth").close();
     el("form-reset-password").reset();
-    el("pesan-reset-password").textContent = "";
     el("dialog-reset-password").showModal();
+
   } catch (err) {
-    beriPesan(err.message || "Kode OTP tidak valid atau sudah kedaluwarsa.", "pesan-auth", true);
+    beriPesan(err.message || "Kode OTP tidak valid atau sudah kedaluwarsa.");
   } finally {
     tombol.disabled = false;
   }
 }
 
+
 async function prosesResetPassword(event) {
   event.preventDefault();
+
   const password = el("password-baru").value;
   const ulangi = el("ulangi-password-baru").value;
 
-  if (password.length < 6) {
-    beriPesan("Password minimal 6 karakter.", "pesan-reset-password", true);
+  const memenuhiKebijakanPassword =
+    password.length >= 8 &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /[0-9]/.test(password) &&
+    /[^A-Za-z0-9]/.test(password);
+
+  if (!memenuhiKebijakanPassword) {
+    beriPesan(
+      "Password minimal 8 karakter dan harus mengandung huruf kecil, huruf besar, angka, serta simbol.",
+      "pesan-reset-password",
+      true
+    );
     return;
   }
+
   if (password !== ulangi) {
-    beriPesan("Kedua password tidak sama.", "pesan-reset-password", true);
+    beriPesan(
+      "Kedua password tidak sama.",
+      "pesan-reset-password",
+      true
+    );
     return;
   }
 
   const tombol = el("submit-reset-password");
   tombol.disabled = true;
-  beriPesan("Sedang memperbarui password...", "pesan-reset-password");
+
+  beriPesan(
+    "Sedang memperbarui password...",
+    "pesan-reset-password"
+  );
+
   try {
-    const { error } = await db.auth.updateUser({ password });
+    const { error } = await db.auth.updateUser({
+      password: password
+    });
+
     if (error) throw error;
+
     el("form-reset-password").reset();
     el("dialog-reset-password").close();
-    beriPesan("Password berhasil diperbarui. Kamu dapat menggunakan password baru untuk masuk.");
+
+    beriPesan("Password berhasil diperbarui. Silakan masuk kembali.");
+
   } catch (err) {
-    beriPesan(err.message || "Password gagal diperbarui. Ulangi proses verifikasi OTP.", "pesan-reset-password", true);
+    beriPesan(
+      err.message || "Password gagal diperbarui.",
+      "pesan-reset-password",
+      true
+    );
   } finally {
     tombol.disabled = false;
   }
@@ -493,6 +526,31 @@ async function simpanProduk(event) {
   if (profil?.role !== "admin") return beriPesan("Akses administrator diperlukan.", "pesan-admin", true);
   const id = el("produk-id").value;
   const namaFile = el("produk-foto").files[0];
+  if (namaFile) {
+  const formatDiizinkan = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  const ukuranMaksimal = 5 * 1024 * 1024;
+
+  if (!formatDiizinkan.includes(namaFile.type)) {
+    return beriPesan(
+      "Format gambar harus JPG, PNG, atau WebP.",
+      "pesan-admin",
+      true
+    );
+  }
+
+  if (namaFile.size > ukuranMaksimal) {
+    return beriPesan(
+      "Ukuran gambar maksimal 5 MB.",
+      "pesan-admin",
+      true
+    );
+  }
+  }
   const record = {
     name: el("produk-nama").value.trim(),
     category: el("produk-kategori").value,
