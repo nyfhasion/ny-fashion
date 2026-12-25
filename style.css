@@ -129,3 +129,23 @@ button{cursor:pointer}
  .produk-admin-card{align-items:flex-start;flex-direction:column}
  .produk-admin-card>.tombol-baris{width:100%}
 }
+
+/* Memperjelas tombol Lupa Password dan Daftar di form login */
+.dialog .link-button {
+  display: block;
+  width: 100%;
+  color: #9b7b43;
+  background: transparent;
+  border: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: bold;
+  padding: 10px;
+  margin-top: 8px;
+}
+
+.dialog .link-button:hover {
+  color: #171717;
+  text-decoration: underline;
+}
+
