@@ -81,6 +81,12 @@
     <section class="panel-akun hidden" id="panel-admin">
       <h2>Dashboard Administrator</h2>
       <p>Kelola katalog produk dan pesanan N/Y Fashion.</p>
+      <div class="panel-form" id="panel-keamanan-admin" style="margin-bottom:20px;">
+        <h3>Keamanan Administrator (MFA)</h3>
+        <p>Tambahkan verifikasi dua langkah menggunakan aplikasi autentikator seperti Google Authenticator atau Microsoft Authenticator.</p>
+        <button id="buka-mfa-admin" class="tombol-utama" type="button">Atur Verifikasi Dua Langkah</button>
+        <p id="status-mfa-admin" class="pesan-status" aria-live="polite"></p>
+      </div>
       <div class="admin-grid">
         <form id="form-produk" class="panel-form">
           <h3 id="judul-form-produk">Tambah Produk</h3>
@@ -147,6 +153,22 @@
     </form>
   </dialog>
 
+  <dialog id="dialog-mfa-admin" class="dialog">
+    <div class="dialog-konten">
+      <button type="button" class="tutup-dialog" data-tutup="dialog-mfa-admin" aria-label="Tutup">×</button>
+      <h2>Verifikasi Dua Langkah Admin</h2>
+      <p id="petunjuk-mfa-admin">Siapkan aplikasi autentikator, lalu buat kode QR untuk akun administrator.</p>
+      <button id="mulai-daftar-mfa" class="tombol-utama full" type="button">Buat Kode QR</button>
+      <img id="qr-mfa-admin" alt="Kode QR untuk autentikator" class="hidden" style="display:block;max-width:220px;width:100%;margin:16px auto;">
+      <p id="rahasia-mfa-admin" style="overflow-wrap:anywhere;"></p>
+      <label>Kode autentikator 6 digit
+        <input id="kode-mfa-admin" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
+      </label>
+      <button id="verifikasi-mfa-admin" class="tombol-utama full" type="button" disabled>Verifikasi dan Aktifkan MFA</button>
+      <p id="pesan-mfa-admin" class="pesan-status" aria-live="polite"></p>
+    </div>
+  </dialog>
+
   <dialog id="dialog-reset-password" class="dialog">
     <form id="form-reset-password">
       <button type="button" class="tutup-dialog" data-tutup="dialog-reset-password" aria-label="Tutup">×</button>
@@ -183,4 +205,3 @@
   <div id="notifikasi" class="notifikasi" role="status" aria-live="polite"></div>
 </body>
 </html>
-
