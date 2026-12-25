@@ -167,9 +167,17 @@ async function perbaruiStatusAkun() {
   el("status-akun").textContent = pengguna ? (profil?.full_name || pengguna.email) : "Belum masuk";
   el("tombol-masuk").classList.toggle("hidden", !!pengguna);
   el("tombol-keluar").classList.toggle("hidden", !pengguna);
-  el("panel-admin").classList.toggle("hidden", profil?.role !== "admin");
+  let aksesAdminDiizinkan = profil?.role === "admin";
+  if (aksesAdminDiizinkan) {
+    const { data: faktor, error: errorFaktor } = await db.auth.mfa.listFactors();
+    if (!errorFaktor && (faktor?.totp || []).some(f => f.status === "verified")) {
+      const { data: tingkat, error: errorTingkat } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+      aksesAdminDiizinkan = !errorTingkat && tingkat?.currentLevel === "aal2";
+    }
+  }
+  el("panel-admin").classList.toggle("hidden", !aksesAdminDiizinkan);
   el("panel-riwayat").classList.toggle("hidden", !pengguna);
-  if (profil?.role === "admin") {
+  if (aksesAdminDiizinkan) {
     await muatPesananAdmin();
     await muatProdukAdmin();
   }
@@ -317,6 +325,104 @@ async function prosesResetPassword(event) {
   }
 }
 
+let faktorMfaBaru = null;
+let tantanganMfaLogin = null;
+
+async function bukaPengaturanMfaAdmin() {
+  if (!pengguna || profil?.role !== "admin") {
+    beriPesan("Hanya administrator yang dapat mengatur MFA.", "status-mfa-admin", true);
+    return;
+  }
+  el("pesan-mfa-admin").textContent = "";
+  el("qr-mfa-admin").classList.add("hidden");
+  el("qr-mfa-admin").removeAttribute("src");
+  el("rahasia-mfa-admin").textContent = "";
+  el("kode-mfa-admin").value = "";
+  el("verifikasi-mfa-admin").disabled = true;
+  tantanganMfaLogin = null;
+  el("mulai-daftar-mfa").classList.remove("hidden");
+  el("mulai-daftar-mfa").disabled = false;
+  el("mulai-daftar-mfa").textContent = "Buat Kode QR";
+  el("verifikasi-mfa-admin").textContent = "Verifikasi dan Aktifkan MFA";
+  el("dialog-mfa-admin").showModal();
+
+  const { data, error } = await db.auth.mfa.listFactors();
+  if (error) {
+    beriPesan(error.message, "status-mfa-admin", true);
+    return;
+  }
+  const faktorAktif = (data?.totp || []).find(f => f.status === "verified");
+  if (faktorAktif) {
+    beriPesan("MFA sudah aktif pada akun administrator.", "status-mfa-admin");
+    el("petunjuk-mfa-admin").textContent = "Akun administrator sudah memiliki autentikator terverifikasi. Jangan daftarkan faktor baru.";
+    el("mulai-daftar-mfa").disabled = true;
+    el("mulai-daftar-mfa").textContent = "MFA Sudah Aktif";
+  } else {
+    el("petunjuk-mfa-admin").textContent = "Tekan Buat Kode QR, pindai dengan aplikasi autentikator, lalu masukkan kode 6 digit.";
+  }
+}
+
+async function mulaiDaftarMfaAdmin() {
+  const tombol = el("mulai-daftar-mfa");
+  tombol.disabled = true;
+  try {
+    const { data, error } = await db.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: "N/Y Fashion Admin",
+      issuer: "N/Y Fashion"
+    });
+    if (error) throw error;
+    faktorMfaBaru = data;
+    el("qr-mfa-admin").src = data.totp.qr_code;
+    el("qr-mfa-admin").classList.remove("hidden");
+    el("rahasia-mfa-admin").textContent = "Kunci manual: " + data.totp.secret;
+    el("verifikasi-mfa-admin").disabled = false;
+    el("pesan-mfa-admin").textContent = "Pindai QR atau masukkan kunci manual. Setelah itu masukkan kode terbaru dari aplikasi.";
+  } catch (err) {
+    beriPesan(err.message || "Gagal membuat MFA.", "pesan-mfa-admin", true);
+    tombol.disabled = false;
+  }
+}
+
+async function verifikasiDaftarMfaAdmin() {
+  const kode = el("kode-mfa-admin").value.trim();
+  if (!/^[0-9]{6}$/.test(kode)) return beriPesan("Masukkan kode 6 digit.", "pesan-mfa-admin", true);
+  const tombol = el("verifikasi-mfa-admin");
+  tombol.disabled = true;
+  try {
+    if (tantanganMfaLogin?.factorId && tantanganMfaLogin?.challengeId) {
+      const { error } = await db.auth.mfa.verify({
+        factorId: tantanganMfaLogin.factorId,
+        challengeId: tantanganMfaLogin.challengeId,
+        code: kode
+      });
+      if (error) throw error;
+      tantanganMfaLogin = null;
+      el("dialog-mfa-admin").close();
+      await perbaruiStatusAkun();
+      beriPesan("Verifikasi dua langkah berhasil. Administrator sudah masuk.");
+      return;
+    }
+    if (!faktorMfaBaru?.id) return beriPesan("Buat kode QR terlebih dahulu.", "pesan-mfa-admin", true);
+    const { data: challenge, error: challengeError } = await db.auth.mfa.challenge({ factorId: faktorMfaBaru.id });
+    if (challengeError) throw challengeError;
+    const { error } = await db.auth.mfa.verify({
+      factorId: faktorMfaBaru.id,
+      challengeId: challenge.id,
+      code: kode
+    });
+    if (error) throw error;
+    beriPesan("MFA berhasil diaktifkan dan diverifikasi.", "status-mfa-admin");
+    faktorMfaBaru = null;
+    el("dialog-mfa-admin").close();
+    await perbaruiStatusAkun();
+    beriPesan("MFA aktif. Simpan akses ke aplikasi autentikator dengan aman.");
+  } catch (err) {
+    beriPesan(err.message || "Kode MFA tidak valid.", "pesan-mfa-admin", true);
+    tombol.disabled = false;
+  }
+}
+
 async function prosesAuth(event) {
   event.preventDefault();
   const email = el("auth-email").value.trim();
@@ -338,8 +444,28 @@ async function prosesAuth(event) {
     }
     if (result.error) throw result.error;
     pengguna = result.data.user;
-    el("dialog-auth").close();
     await perbaruiStatusAkun();
+    if (!modeDaftar && profil?.role === "admin") {
+      const { data: faktor, error: errorFaktor } = await db.auth.mfa.listFactors();
+      if (errorFaktor) throw errorFaktor;
+      const faktorAktif = (faktor?.totp || []).find(f => f.status === "verified");
+      if (faktorAktif) {
+        const { data: challenge, error: errorChallenge } = await db.auth.mfa.challenge({ factorId: faktorAktif.id });
+        if (errorChallenge) throw errorChallenge;
+        tantanganMfaLogin = { factorId: faktorAktif.id, challengeId: challenge.id };
+        el("dialog-auth").close();
+        el("petunjuk-mfa-admin").textContent = "Masukkan kode enam digit dari aplikasi autentikator untuk melanjutkan login administrator.";
+        el("mulai-daftar-mfa").classList.add("hidden");
+        el("qr-mfa-admin").classList.add("hidden");
+        el("rahasia-mfa-admin").textContent = "";
+        el("kode-mfa-admin").value = "";
+        el("verifikasi-mfa-admin").disabled = false;
+        el("verifikasi-mfa-admin").textContent = "Verifikasi dan Masuk";
+        el("dialog-mfa-admin").showModal();
+        return;
+      }
+    }
+    el("dialog-auth").close();
     beriPesan(modeDaftar ? "Akun berhasil dibuat." : "Berhasil masuk.");
   } catch (err) {
     beriPesan(err.message || "Autentikasi gagal.", "pesan-auth", true);
@@ -616,6 +742,9 @@ function pasangEvent() {
     el("dialog-keranjang").showModal();
   });
   el("form-auth").addEventListener("submit", prosesAuth);
+  el("buka-mfa-admin").addEventListener("click", bukaPengaturanMfaAdmin);
+  el("mulai-daftar-mfa").addEventListener("click", mulaiDaftarMfaAdmin);
+  el("verifikasi-mfa-admin").addEventListener("click", verifikasiDaftarMfaAdmin);
   el("lupa-password").addEventListener("click", prosesLupaPassword);
   el("verifikasi-otp-recovery").addEventListener("click", verifikasiOtpRecovery);
   el("kirim-ulang-otp-recovery").addEventListener("click", prosesLupaPassword);
