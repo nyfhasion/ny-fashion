@@ -7,7 +7,7 @@
   <title>N/Y Fashion - Toko Fashion</title>
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="script.js" defer></script>
+  <script src="script-otp.js" defer></script>
 </head>
 <body>
   <header class="kepala">
@@ -153,10 +153,10 @@
       <h2>Buat Password Baru</h2>
       <p>Masukkan password baru untuk akun N/Y Fashion kamu.</p>
       <label>Password baru
-        <input id="password-baru" type="password" minlength="6" autocomplete="new-password" required>
+        <input id="password-baru" type="password" minlength="8" autocomplete="new-password" required>
       </label>
       <label>Ulangi password baru
-        <input id="ulangi-password-baru" type="password" minlength="6" autocomplete="new-password" required>
+        <input id="ulangi-password-baru" type="password" minlength="8" autocomplete="new-password" required>
       </label>
       <button id="submit-reset-password" class="tombol-utama full" type="submit">Simpan Password Baru</button>
       <p id="pesan-reset-password" class="pesan-status" aria-live="polite"></p>
@@ -183,3 +183,4 @@
   <div id="notifikasi" class="notifikasi" role="status" aria-live="polite"></div>
 </body>
 </html>
+
