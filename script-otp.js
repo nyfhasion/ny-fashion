@@ -576,17 +576,55 @@ async function prosesCheckout(event) {
     return beriPesan("Masuk terlebih dahulu untuk membuat pesanan.");
   }
   if (!keranjang.length) return beriPesan("Keranjang masih kosong.", "pesan-checkout", true);
+
   const tombol = el("form-checkout").querySelector('button[type="submit"]');
+  const metodePembayaran = el("checkout-metode-pembayaran").value;
   tombol.disabled = true;
   beriPesan("Sedang membuat pesanan...", "pesan-checkout");
+
   try {
+    const dataPembeli = {
+      customer_name: el("checkout-nama").value.trim(),
+      customer_phone: el("checkout-telepon").value.trim(),
+      customer_address: el("checkout-alamat").value.trim(),
+      shipping_method: el("checkout-pengiriman").value.trim()
+    };
+
+    if (metodePembayaran === "midtrans") {
+      // Token sesi dikirim oleh Supabase JS melalui functions.invoke.
+      const { data, error } = await db.functions.invoke("create-midtrans-payment", {
+        body: {
+          items: keranjang,
+          ...dataPembeli
+        }
+      });
+
+      if (error) {
+        const detail = data?.error || error.message;
+        throw new Error(detail || "Gagal menghubungkan pembayaran Midtrans.");
+      }
+      if (!data?.success || !data?.redirect_url) {
+        throw new Error(data?.error || "Tautan pembayaran Midtrans tidak diterima.");
+      }
+
+      // Kosongkan keranjang setelah server berhasil membuat sesi pembayaran.
+      keranjang = [];
+      simpanKeranjang();
+      el("form-checkout").reset();
+      el("dialog-keranjang").close();
+      window.location.href = data.redirect_url;
+      return;
+    }
+
+    // Jalur checkout WhatsApp lama dipertahankan.
     const { data, error } = await db.rpc("create_marketplace_order", {
       p_items: keranjang,
-      p_customer_name: el("checkout-nama").value.trim(),
-      p_customer_phone: el("checkout-telepon").value.trim(),
-      p_customer_address: el("checkout-alamat").value.trim(),
-      p_shipping_method: el("checkout-pengiriman").value.trim()
+      p_customer_name: dataPembeli.customer_name,
+      p_customer_phone: dataPembeli.customer_phone,
+      p_customer_address: dataPembeli.customer_address,
+      p_shipping_method: dataPembeli.shipping_method
     });
+
     if (error) throw error;
     keranjang = [];
     simpanKeranjang();
@@ -596,12 +634,12 @@ async function prosesCheckout(event) {
     await muatRiwayat();
     beriPesan(`Pesanan berhasil dibuat. Nomor pesanan: ${data}`);
   } catch (err) {
+    console.error("Checkout error:", err);
     beriPesan(err.message || "Checkout gagal.", "pesan-checkout", true);
   } finally {
     tombol.disabled = false;
   }
 }
-
 async function muatRiwayat() {
   if (!pengguna) return;
   const { data, error } = await db.from("orders")
