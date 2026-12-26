@@ -138,9 +138,20 @@
       <h2 id="judul-auth">Masuk</h2>
       <div id="field-nama" class="hidden"><label>Nama lengkap<input id="auth-nama" autocomplete="name"></label></div>
       <label>Email<input id="auth-email" type="email" autocomplete="email" required></label>
-      <label>Password<input id="auth-password" type="password" minlength="6" autocomplete="current-password" required></label>
+      <div id="field-password">
+        <label>Password<input id="auth-password" type="password" minlength="8" autocomplete="current-password" required></label>
+      </div>
       <button id="submit-auth" class="tombol-utama full" type="submit">Masuk</button>
       <button id="lupa-password" class="link-button full" type="button">Lupa Password?</button>
+      <div id="field-otp-signup" class="hidden">
+        <p>Kode verifikasi telah dikirim ke email Anda. Periksa kotak masuk atau folder spam.</p>
+        <label>Kode OTP pendaftaran 6 digit
+          <input id="auth-otp-signup" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
+        </label>
+        <button id="verifikasi-otp-signup" class="tombol-utama full" type="button">Verifikasi Email</button>
+        <button id="kirim-ulang-otp-signup" class="link-button full" type="button">Kirim Ulang Kode</button>
+        <button id="ubah-email-signup" class="link-button full" type="button">Kembali</button>
+      </div>
       <div id="field-otp-recovery" class="hidden">
         <label>Kode OTP 6 digit
           <input id="auth-otp-recovery" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
