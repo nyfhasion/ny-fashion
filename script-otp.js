@@ -11,6 +11,8 @@ let profil = null;
 let daftarProduk = [];
 let keranjang = JSON.parse(localStorage.getItem("nyf_keranjang") || "[]");
 let modeDaftar = false;
+let menungguOtpPendaftaran = false;
+let emailPendaftaranOTP = "";
 let bannerAktif = 0;
 let waktuBanner = null;
 let kategoriAktif = "";
@@ -186,17 +188,28 @@ async function perbaruiStatusAkun() {
 
 function bukaAuth() {
   modeDaftar = false;
+  menungguOtpPendaftaran = false;
+  emailPendaftaranOTP = "";
   perbaruiModeAuth();
   el("pesan-auth").textContent = "";
+  el("auth-email").readOnly = false;
   el("dialog-auth").showModal();
 }
 function perbaruiModeAuth() {
-  el("judul-auth").textContent = modeDaftar ? "Buat Akun" : "Masuk";
-  el("field-nama").classList.toggle("hidden", !modeDaftar);
-  el("auth-nama").required = modeDaftar;
+  el("judul-auth").textContent = menungguOtpPendaftaran
+    ? "Verifikasi Email"
+    : (modeDaftar ? "Buat Akun" : "Masuk");
+  el("field-nama").classList.toggle("hidden", !modeDaftar || menungguOtpPendaftaran);
+  el("field-password").classList.toggle("hidden", menungguOtpPendaftaran);
+  el("auth-nama").required = modeDaftar && !menungguOtpPendaftaran;
+  el("auth-password").required = !menungguOtpPendaftaran;
+  el("auth-email").readOnly = menungguOtpPendaftaran;
+  el("submit-auth").classList.toggle("hidden", menungguOtpPendaftaran);
   el("submit-auth").textContent = modeDaftar ? "Daftar" : "Masuk";
+  el("lupa-password").classList.toggle("hidden", modeDaftar || menungguOtpPendaftaran);
+  el("field-otp-signup").classList.toggle("hidden", !menungguOtpPendaftaran);
+  el("ganti-mode-auth").classList.toggle("hidden", menungguOtpPendaftaran);
   el("ganti-mode-auth").textContent = modeDaftar ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar";
-  el("lupa-password").classList.toggle("hidden", modeDaftar);
 }
 
 async function prosesLupaPassword() {
@@ -423,6 +436,74 @@ async function verifikasiDaftarMfaAdmin() {
   }
 }
 
+async function verifikasiOtpPendaftaran() {
+  const email = emailPendaftaranOTP || el("auth-email").value.trim();
+  const token = el("auth-otp-signup").value.trim();
+
+  if (!email || !/^[0-9]{6}$/.test(token)) {
+    beriPesan("Masukkan kode OTP 6 digit yang dikirim ke email Anda.", "pesan-auth", true);
+    return;
+  }
+
+  const tombol = el("verifikasi-otp-signup");
+  tombol.disabled = true;
+  beriPesan("Sedang memverifikasi email...", "pesan-auth");
+
+  try {
+    const { data, error } = await db.auth.verifyOtp({
+      email,
+      token,
+      type: "signup"
+    });
+    if (error) throw error;
+
+    pengguna = data.user || data.session?.user || null;
+    menungguOtpPendaftaran = false;
+    emailPendaftaranOTP = "";
+    el("auth-otp-signup").value = "";
+    el("auth-email").readOnly = false;
+    el("dialog-auth").close();
+    await perbaruiStatusAkun();
+    beriPesan("Email berhasil diverifikasi. Akun N/Y Fashion Anda sudah aktif.");
+  } catch (err) {
+    beriPesan(err.message || "Kode OTP tidak valid atau sudah kedaluwarsa.", "pesan-auth", true);
+  } finally {
+    tombol.disabled = false;
+  }
+}
+
+async function kirimUlangOtpPendaftaran() {
+  const email = emailPendaftaranOTP || el("auth-email").value.trim();
+  if (!email) {
+    beriPesan("Alamat email tidak ditemukan. Silakan ulangi pendaftaran.", "pesan-auth", true);
+    return;
+  }
+
+  const tombol = el("kirim-ulang-otp-signup");
+  tombol.disabled = true;
+  try {
+    const { error } = await db.auth.resend({
+      type: "signup",
+      email
+    });
+    if (error) throw error;
+    beriPesan("Kode OTP baru telah dikirim. Periksa Gmail dan folder spam.", "pesan-auth");
+  } catch (err) {
+    beriPesan(err.message || "Kode OTP gagal dikirim ulang.", "pesan-auth", true);
+  } finally {
+    tombol.disabled = false;
+  }
+}
+
+function kembaliDariOtpPendaftaran() {
+  menungguOtpPendaftaran = false;
+  emailPendaftaranOTP = "";
+  el("auth-email").readOnly = false;
+  el("auth-otp-signup").value = "";
+  perbaruiModeAuth();
+  beriPesan("Silakan periksa atau ubah email, lalu daftar kembali.", "pesan-auth");
+}
+
 async function prosesAuth(event) {
   event.preventDefault();
   const email = el("auth-email").value.trim();
@@ -435,8 +516,14 @@ async function prosesAuth(event) {
         email, password,
         options: { data: { full_name: el("auth-nama").value.trim() } }
       });
-      if (!result.error && !result.data.session) {
-        beriPesan("Pendaftaran berhasil. Periksa email untuk konfirmasi akun.", "pesan-auth");
+      if (result.error) throw result.error;
+
+      if (!result.data.session) {
+        emailPendaftaranOTP = email;
+        menungguOtpPendaftaran = true;
+        el("auth-otp-signup").value = "";
+        perbaruiModeAuth();
+        beriPesan("Kode OTP pendaftaran telah dikirim ke Gmail. Masukkan 6 digit untuk mengaktifkan akun.", "pesan-auth");
         return;
       }
     } else {
@@ -748,7 +835,17 @@ function pasangEvent() {
   el("lupa-password").addEventListener("click", prosesLupaPassword);
   el("verifikasi-otp-recovery").addEventListener("click", verifikasiOtpRecovery);
   el("kirim-ulang-otp-recovery").addEventListener("click", prosesLupaPassword);
-  el("ganti-mode-auth").addEventListener("click", () => { modeDaftar = !modeDaftar; perbaruiModeAuth(); });
+  el("verifikasi-otp-signup").addEventListener("click", verifikasiOtpPendaftaran);
+  el("kirim-ulang-otp-signup").addEventListener("click", kirimUlangOtpPendaftaran);
+  el("ubah-email-signup").addEventListener("click", kembaliDariOtpPendaftaran);
+  el("ganti-mode-auth").addEventListener("click", () => {
+    modeDaftar = !modeDaftar;
+    menungguOtpPendaftaran = false;
+    emailPendaftaranOTP = "";
+    el("auth-email").readOnly = false;
+    el("field-otp-recovery").classList.add("hidden");
+    perbaruiModeAuth();
+  });
   el("form-reset-password").addEventListener("submit", prosesResetPassword);
   el("form-checkout").addEventListener("submit", prosesCheckout);
   el("form-produk").addEventListener("submit", simpanProduk);
