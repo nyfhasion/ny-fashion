@@ -208,6 +208,12 @@
         <label>Nomor WhatsApp<input id="checkout-telepon" type="tel" required></label>
         <label>Alamat lengkap<textarea id="checkout-alamat" rows="3" required></textarea></label>
         <label>Metode pengiriman<input id="checkout-pengiriman" placeholder="Contoh: Kurir / ekspedisi" required></label>
+        <label>Metode pembayaran
+          <select id="checkout-metode-pembayaran" required>
+            <option value="whatsapp">Pembayaran melalui WhatsApp</option>
+            <option value="midtrans">Midtrans (transfer/e-wallet/kartu sesuai opsi tersedia)</option>
+          </select>
+        </label>
         <button class="tombol-utama full" type="submit">Buat Pesanan</button>
         <p id="pesan-checkout" class="pesan-status" aria-live="polite"></p>
       </form>
