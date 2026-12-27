@@ -239,9 +239,12 @@
         </label>
         <p id="pesan-alamat" class="pesan-status" aria-live="polite"></p>
 
-        <label>Metode pengiriman
-          <input id="checkout-pengiriman" placeholder="Akan dipilih setelah tarif kurir terhubung" required>
-        </label>
+        <h3>Pilih Kurir Pengiriman</h3>
+        <button class="tombol-utama full" id="btn-cari-ongkir" type="button">Cek Ongkos Kirim</button>
+        <p id="pesan-ongkir" class="pesan-status" aria-live="polite"></p>
+        <div id="daftar-ongkir" aria-live="polite"></div>
+        <input id="checkout-pengiriman" type="hidden" required>
+        <div id="ringkasan-ongkir" class="pesan-status" aria-live="polite"></div>
         <label>Metode pembayaran
           <select id="checkout-metode-pembayaran" required>
             <option value="whatsapp">Pembayaran melalui WhatsApp</option>
