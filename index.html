@@ -101,6 +101,8 @@
           </label>
           <label>Harga (Rupiah)<input id="produk-harga" type="number" min="0" step="1" required></label>
           <label>Stok<input id="produk-stok" type="number" min="0" step="1" required></label>
+          <label>Berat produk (gram)<input id="produk-berat" type="number" min="1" step="1" placeholder="Contoh: 250" required></label>
+          <small>Masukkan berat satu produk dalam gram, misalnya 250 untuk 250 gram.</small>
           <label>Ukuran (opsional)<input id="produk-ukuran"></label>
           <label>Kondisi/deskripsi<input id="produk-deskripsi"></label>
           <label>Foto produk<input id="produk-foto" type="file" accept="image/*"></label>
@@ -204,10 +206,42 @@
       <div class="total-keranjang" id="total-keranjang"></div>
       <form id="form-checkout">
         <h3>Informasi Pengiriman</h3>
-        <label>Nama penerima<input id="checkout-nama" required></label>
-        <label>Nomor WhatsApp<input id="checkout-telepon" type="tel" required></label>
-        <label>Alamat lengkap<textarea id="checkout-alamat" rows="3" required></textarea></label>
-        <label>Metode pengiriman<input id="checkout-pengiriman" placeholder="Contoh: Kurir / ekspedisi" required></label>
+        <label>Nama penerima<input id="checkout-nama" autocomplete="name" required></label>
+        <label>Nomor WhatsApp<input id="checkout-telepon" type="tel" autocomplete="tel" required></label>
+
+        <h3>Alamat Pengiriman</h3>
+        <p class="keterangan-admin">Pilih wilayah secara berurutan. Kode pos akan diisi otomatis jika tersedia.</p>
+        <label>Provinsi
+          <select id="alamat-provinsi" required disabled>
+            <option value="">Login untuk memuat provinsi</option>
+          </select>
+        </label>
+        <label>Kabupaten / Kota
+          <select id="alamat-kabupaten" required disabled>
+            <option value="">Pilih provinsi terlebih dahulu</option>
+          </select>
+        </label>
+        <label>Kecamatan
+          <select id="alamat-kecamatan" required disabled>
+            <option value="">Pilih kabupaten / kota terlebih dahulu</option>
+          </select>
+        </label>
+        <label>Desa / Kelurahan
+          <select id="alamat-kelurahan" required disabled>
+            <option value="">Pilih kecamatan terlebih dahulu</option>
+          </select>
+        </label>
+        <label>Kode pos
+          <input id="checkout-kodepos" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="Otomatis dari desa/kelurahan" readonly required>
+        </label>
+        <label>Detail alamat (nama jalan, nomor rumah, RT/RW, patokan)
+          <textarea id="checkout-alamat-detail" rows="3" autocomplete="street-address" required></textarea>
+        </label>
+        <p id="pesan-alamat" class="pesan-status" aria-live="polite"></p>
+
+        <label>Metode pengiriman
+          <input id="checkout-pengiriman" placeholder="Akan dipilih setelah tarif kurir terhubung" required>
+        </label>
         <label>Metode pembayaran
           <select id="checkout-metode-pembayaran" required>
             <option value="whatsapp">Pembayaran melalui WhatsApp</option>
