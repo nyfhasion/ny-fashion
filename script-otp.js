@@ -845,76 +845,100 @@ async function prosesCheckout(event) {
   ) {
     return beriPesan("Lengkapi provinsi, kabupaten/kota, kecamatan, desa/kelurahan, kode pos, dan detail alamat.", "pesan-checkout", true);
   }
-
   if (!tarifTerpilih?.quote_id) {
     return beriPesan("Pilih layanan kurir dan cek ongkir terlebih dahulu.", "pesan-checkout", true);
   }
 
-  // Pengaman sementara: quote sudah dapat dipilih, tetapi validasi quote
-  // pada fungsi SQL dan sinkronisasi Midtrans/WhatsApp belum selesai.
-  beriPesan(
-    "Tarif kurir berhasil dipilih. Pembuatan pesanan masih dikunci sampai validasi ongkir di database dan pembayaran selesai.",
-    "pesan-checkout",
-    true
-  );
-  return;
-
   const tombol = el("form-checkout").querySelector('button[type="submit"]');
   const metodePembayaran = el("checkout-metode-pembayaran").value;
   tombol.disabled = true;
-  beriPesan("Sedang membuat pesanan...", "pesan-checkout");
+  beriPesan("Sedang memvalidasi ongkir dan membuat pesanan...", "pesan-checkout");
 
   try {
     const dataPembeli = {
       customer_name: el("checkout-nama").value.trim(),
       customer_phone: el("checkout-telepon").value.trim(),
       customer_address: susunAlamatLengkap(),
-      shipping_method: el("checkout-pengiriman").value.trim()
+      shipping_method: el("checkout-pengiriman").value.trim(),
+      shipping_quote_id: tarifTerpilih.quote_id
     };
 
     if (metodePembayaran === "midtrans") {
-      // Token sesi dikirim oleh Supabase JS melalui functions.invoke.
       const { data, error } = await db.functions.invoke("create-midtrans-payment", {
-        body: {
-          items: keranjang,
-          ...dataPembeli
-        }
+        body: { items: keranjang, ...dataPembeli }
       });
-
-      if (error) {
-        const detail = data?.error || error.message;
-        throw new Error(detail || "Gagal menghubungkan pembayaran Midtrans.");
-      }
+      if (error) throw new Error(data?.error || error.message || "Gagal menghubungkan pembayaran Midtrans.");
       if (!data?.success || !data?.redirect_url) {
         throw new Error(data?.error || "Tautan pembayaran Midtrans tidak diterima.");
       }
-
-      // Kosongkan keranjang setelah server berhasil membuat sesi pembayaran.
       keranjang = [];
       simpanKeranjang();
       el("form-checkout").reset();
       el("dialog-keranjang").close();
+      await muatProduk();
+      await muatRiwayat();
       window.location.href = data.redirect_url;
       return;
     }
 
-    // Jalur checkout WhatsApp lama dipertahankan.
-    const { data, error } = await db.rpc("create_marketplace_order", {
+    // Pesanan disimpan dahulu. WhatsApp baru dibuka setelah database mengonfirmasi sukses.
+    const { data: orderId, error } = await db.rpc("create_order_with_shipping", {
       p_items: keranjang,
       p_customer_name: dataPembeli.customer_name,
       p_customer_phone: dataPembeli.customer_phone,
       p_customer_address: dataPembeli.customer_address,
-      p_shipping_method: dataPembeli.shipping_method
+      p_shipping_method: dataPembeli.shipping_method,
+      p_shipping_quote_id: dataPembeli.shipping_quote_id,
+      p_payment_method: "whatsapp",
+      p_provider_order_id: null
     });
-
     if (error) throw error;
+    if (!orderId) throw new Error("Pesanan belum tercatat. Silakan coba kembali.");
+
+    const { data: savedOrder, error: orderReadError } = await db
+      .from("orders").select("id,total,shipping_cost,courier_code,courier_service")
+      .eq("id", orderId).single();
+    if (orderReadError || !savedOrder) {
+      throw new Error("Pesanan sudah dibuat, tetapi rincian pesanan gagal dibaca. Hubungi admin dengan ID: " + orderId);
+    }
+
+    const barisProduk = keranjang.map(item => {
+      const produk = daftarProduk.find(p => p.id === item.product_id);
+      const nama = produk?.name || "Produk";
+      const harga = Number(produk?.price || 0);
+      return `- ${nama} x${item.quantity} = ${rupiah(harga * Number(item.quantity))}`;
+    });
+    const subtotal = keranjang.reduce((sum, item) => {
+      const produk = daftarProduk.find(p => p.id === item.product_id);
+      return sum + Number(produk?.price || 0) * Number(item.quantity);
+    }, 0);
+    const pesanWA = [
+      "Halo N/Y Fashion, saya ingin konfirmasi pesanan:",
+      "",
+      `Nomor pesanan: ${savedOrder.id}`,
+      `Nama: ${dataPembeli.customer_name}`,
+      `Telepon: ${dataPembeli.customer_phone}`,
+      `Alamat: ${dataPembeli.customer_address}`,
+      "",
+      "Detail produk:",
+      ...barisProduk,
+      "",
+      `Subtotal barang: ${rupiah(subtotal)}`,
+      `Kurir: ${savedOrder.courier_code} ${savedOrder.courier_service}`,
+      `Ongkos kirim: ${rupiah(savedOrder.shipping_cost)}`,
+      `TOTAL PESANAN: ${rupiah(savedOrder.total)}`,
+      "",
+      "Mohon konfirmasi pesanan dan informasi pembayaran. Terima kasih."
+    ].join("\n");
+    const urlWA = "https://wa.me/6282170570611?text=" + encodeURIComponent(pesanWA);
+
     keranjang = [];
     simpanKeranjang();
     el("form-checkout").reset();
     el("dialog-keranjang").close();
     await muatProduk();
     await muatRiwayat();
-    beriPesan(`Pesanan berhasil dibuat. Nomor pesanan: ${data}`);
+    window.location.href = urlWA;
   } catch (err) {
     console.error("Checkout error:", err);
     beriPesan(err.message || "Checkout gagal.", "pesan-checkout", true);
