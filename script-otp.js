@@ -53,7 +53,7 @@ async function muatProduk() {
   const wadah = el("daftar-produk");
   wadah.innerHTML = '<p class="pesan-produk">Memuat produk...</p>';
   const { data, error } = await db.from("products")
-    .select("id,name,description,category,price,stock,size,image_url,is_active")
+    .select("id,name,description,category,price,stock,weight_grams,size,image_url,is_active")
     .eq("is_active", true).order("created_at", { ascending: false });
 
   if (error) {
@@ -569,6 +569,171 @@ async function prosesKeluar() {
   beriPesan("Kamu sudah keluar.");
 }
 
+// Data alamat bertingkat dari Edge Function alamat-indonesia.
+const cacheAlamat = {
+  provinsi: null,
+  kabupaten: new Map(),
+  kecamatan: new Map(),
+  kelurahan: new Map()
+};
+
+function isiPilihanAlamat(id, data, placeholder) {
+  const select = el(id);
+  select.innerHTML = "";
+  const awal = document.createElement("option");
+  awal.value = "";
+  awal.textContent = placeholder;
+  select.appendChild(awal);
+
+  (data || []).forEach(item => {
+    const option = document.createElement("option");
+    option.value = String(item.id);
+    option.textContent = item.name || item.alt_name || String(item.id);
+    option.dataset.nama = item.name || item.alt_name || "";
+    if (item.postal_code) option.dataset.postalCode = String(item.postal_code);
+    select.appendChild(option);
+  });
+  select.disabled = false;
+}
+
+async function ambilWilayahAlamat(action, parameter = {}) {
+  const { data, error } = await db.functions.invoke("alamat-indonesia", {
+    body: { action, page: 1, per_page: 100, ...parameter }
+  });
+  if (error) {
+    const detail = data?.error || error.message;
+    throw new Error(detail || "Data wilayah gagal dimuat.");
+  }
+  if (!data?.success || !Array.isArray(data.data)) {
+    throw new Error(data?.error || "Respons data wilayah tidak valid.");
+  }
+  return data.data;
+}
+
+function resetPilihanAlamat(id, placeholder) {
+  const select = el(id);
+  select.innerHTML = `<option value="">${placeholder}</option>`;
+  select.disabled = true;
+}
+
+async function muatProvinsiAlamat() {
+  if (!pengguna) {
+    resetPilihanAlamat("alamat-provinsi", "Login untuk memuat provinsi");
+    return;
+  }
+  if (cacheAlamat.provinsi) {
+    isiPilihanAlamat("alamat-provinsi", cacheAlamat.provinsi, "Pilih provinsi");
+    return;
+  }
+
+  el("alamat-provinsi").disabled = true;
+  beriPesan("Memuat daftar provinsi...", "pesan-alamat");
+  try {
+    cacheAlamat.provinsi = await ambilWilayahAlamat("provinsi");
+    isiPilihanAlamat("alamat-provinsi", cacheAlamat.provinsi, "Pilih provinsi");
+    beriPesan("Daftar provinsi berhasil dimuat.", "pesan-alamat");
+  } catch (err) {
+    resetPilihanAlamat("alamat-provinsi", "Gagal memuat provinsi");
+    beriPesan(err.message || "Provinsi gagal dimuat.", "pesan-alamat", true);
+  }
+}
+
+async function pilihProvinsiAlamat() {
+  const id = el("alamat-provinsi").value;
+  resetPilihanAlamat("alamat-kabupaten", "Memuat kabupaten/kota...");
+  resetPilihanAlamat("alamat-kecamatan", "Pilih kabupaten/kota terlebih dahulu");
+  resetPilihanAlamat("alamat-kelurahan", "Pilih kecamatan terlebih dahulu");
+  el("checkout-kodepos").value = "";
+  if (!id) {
+    resetPilihanAlamat("alamat-kabupaten", "Pilih provinsi terlebih dahulu");
+    return;
+  }
+
+  try {
+    let data = cacheAlamat.kabupaten.get(id);
+    if (!data) {
+      data = await ambilWilayahAlamat("kabupaten", { provinsi_id: id });
+      cacheAlamat.kabupaten.set(id, data);
+    }
+    isiPilihanAlamat("alamat-kabupaten", data, "Pilih kabupaten/kota");
+  } catch (err) {
+    resetPilihanAlamat("alamat-kabupaten", "Gagal memuat kabupaten/kota");
+    beriPesan(err.message, "pesan-alamat", true);
+  }
+}
+
+async function pilihKabupatenAlamat() {
+  const id = el("alamat-kabupaten").value;
+  resetPilihanAlamat("alamat-kecamatan", "Memuat kecamatan...");
+  resetPilihanAlamat("alamat-kelurahan", "Pilih kecamatan terlebih dahulu");
+  el("checkout-kodepos").value = "";
+  if (!id) {
+    resetPilihanAlamat("alamat-kecamatan", "Pilih kabupaten/kota terlebih dahulu");
+    return;
+  }
+
+  try {
+    let data = cacheAlamat.kecamatan.get(id);
+    if (!data) {
+      data = await ambilWilayahAlamat("kecamatan", { kabupaten_id: id });
+      cacheAlamat.kecamatan.set(id, data);
+    }
+    isiPilihanAlamat("alamat-kecamatan", data, "Pilih kecamatan");
+  } catch (err) {
+    resetPilihanAlamat("alamat-kecamatan", "Gagal memuat kecamatan");
+    beriPesan(err.message, "pesan-alamat", true);
+  }
+}
+
+async function pilihKecamatanAlamat() {
+  const id = el("alamat-kecamatan").value;
+  resetPilihanAlamat("alamat-kelurahan", "Memuat desa/kelurahan...");
+  el("checkout-kodepos").value = "";
+  if (!id) {
+    resetPilihanAlamat("alamat-kelurahan", "Pilih kecamatan terlebih dahulu");
+    return;
+  }
+
+  try {
+    let data = cacheAlamat.kelurahan.get(id);
+    if (!data) {
+      data = await ambilWilayahAlamat("kelurahan", { kecamatan_id: id });
+      cacheAlamat.kelurahan.set(id, data);
+    }
+    isiPilihanAlamat("alamat-kelurahan", data, "Pilih desa/kelurahan");
+  } catch (err) {
+    resetPilihanAlamat("alamat-kelurahan", "Gagal memuat desa/kelurahan");
+    beriPesan(err.message, "pesan-alamat", true);
+  }
+}
+
+function pilihKelurahanAlamat() {
+  const select = el("alamat-kelurahan");
+  const option = select.options[select.selectedIndex];
+  el("checkout-kodepos").value = option?.dataset.postalCode || "";
+  if (!el("checkout-kodepos").value) {
+    beriPesan("Kode pos belum tersedia untuk wilayah ini. Pilih desa/kelurahan lain atau periksa data wilayah.", "pesan-alamat", true);
+  } else {
+    beriPesan("Kode pos berhasil diisi.", "pesan-alamat");
+  }
+}
+
+function susunAlamatLengkap() {
+  const namaTerpilih = id => {
+    const select = el(id);
+    return select.options[select.selectedIndex]?.textContent?.trim() || "";
+  };
+  const bagian = [
+    el("checkout-alamat-detail").value.trim(),
+    namaTerpilih("alamat-kelurahan"),
+    namaTerpilih("alamat-kecamatan"),
+    namaTerpilih("alamat-kabupaten"),
+    namaTerpilih("alamat-provinsi"),
+    "Kode Pos " + el("checkout-kodepos").value.trim()
+  ];
+  return bagian.filter(Boolean).join(", ");
+}
+
 async function prosesCheckout(event) {
   event.preventDefault();
   if (!pengguna) {
@@ -576,6 +741,26 @@ async function prosesCheckout(event) {
     return beriPesan("Masuk terlebih dahulu untuk membuat pesanan.");
   }
   if (!keranjang.length) return beriPesan("Keranjang masih kosong.", "pesan-checkout", true);
+  if (
+    !el("alamat-provinsi").value ||
+    !el("alamat-kabupaten").value ||
+    !el("alamat-kecamatan").value ||
+    !el("alamat-kelurahan").value ||
+    !/^[0-9]{5}$/.test(el("checkout-kodepos").value.trim()) ||
+    !el("checkout-alamat-detail").value.trim()
+  ) {
+    return beriPesan("Lengkapi provinsi, kabupaten/kota, kecamatan, desa/kelurahan, kode pos, dan detail alamat.", "pesan-checkout", true);
+  }
+
+  // Pengaman sementara: alamat sudah dapat diuji, tetapi quote ongkir
+  // belum disambungkan ke fungsi SQL dan Midtrans. Cegah pesanan lama
+  // dibuat tanpa menyimpan kode pos dan biaya pengiriman.
+  beriPesan(
+    "Alamat berhasil divalidasi. Integrasi tarif kurir dan total ongkir masih dalam tahap pemasangan. Checkout sementara belum diaktifkan agar pesanan tidak tercatat tanpa ongkir.",
+    "pesan-checkout",
+    true
+  );
+  return;
 
   const tombol = el("form-checkout").querySelector('button[type="submit"]');
   const metodePembayaran = el("checkout-metode-pembayaran").value;
@@ -586,7 +771,7 @@ async function prosesCheckout(event) {
     const dataPembeli = {
       customer_name: el("checkout-nama").value.trim(),
       customer_phone: el("checkout-telepon").value.trim(),
-      customer_address: el("checkout-alamat").value.trim(),
+      customer_address: susunAlamatLengkap(),
       shipping_method: el("checkout-pengiriman").value.trim()
     };
 
@@ -699,7 +884,7 @@ async function muatProdukAdmin() {
   if (!box) return;
   box.textContent = "Memuat produk...";
   const { data, error } = await db.from("products")
-    .select("id,name,category,price,stock,size,description,image_url,is_active")
+    .select("id,name,category,price,stock,weight_grams,size,description,image_url,is_active")
     .order("created_at", { ascending: false });
   if (error) {
     box.textContent = "Daftar produk belum dapat dimuat.";
@@ -722,7 +907,7 @@ function tampilkanProdukAdmin(produk) {
         ${p.image_url ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}">` : ""}
         <div>
           <strong>${escapeHTML(p.name)}</strong>
-          <span>${escapeHTML(p.category)} · ${rupiah(p.price)} · Stok: ${Number(p.stock)}</span>
+          <span>${escapeHTML(p.category)} · ${rupiah(p.price)} · Stok: ${Number(p.stock)} · Berat: ${Number(p.weight_grams || 0)} g</span>
           <small class="${p.is_active ? "status-aktif" : "status-nonaktif"}">${p.is_active ? "Tampil di katalog" : "Disembunyikan"}</small>
         </div>
       </div>
@@ -741,6 +926,7 @@ function tampilkanProdukAdmin(produk) {
       el("produk-kategori").value = p.category || "";
       el("produk-harga").value = p.price ?? "";
       el("produk-stok").value = p.stock ?? 0;
+      el("produk-berat").value = p.weight_grams ?? "";
       el("produk-ukuran").value = p.size || "";
       el("produk-deskripsi").value = p.description || "";
       el("produk-foto").value = "";
@@ -807,12 +993,13 @@ async function simpanProduk(event) {
     category: el("produk-kategori").value,
     price: Number(el("produk-harga").value),
     stock: Number(el("produk-stok").value),
+    weight_grams: Number(el("produk-berat").value),
     size: el("produk-ukuran").value.trim() || null,
     description: el("produk-deskripsi").value.trim() || null,
     is_active: true
   };
-  if (!record.name || !record.category || !Number.isFinite(record.price) || record.price < 0 || !Number.isInteger(record.stock) || record.stock < 0) {
-    return beriPesan("Periksa nama, kategori, harga, dan stok.", "pesan-admin", true);
+  if (!record.name || !record.category || !Number.isFinite(record.price) || record.price < 0 || !Number.isInteger(record.stock) || record.stock < 0 || !Number.isInteger(record.weight_grams) || record.weight_grams <= 0) {
+    return beriPesan("Periksa nama, kategori, harga, stok, dan berat produk (harus bilangan bulat lebih dari 0 gram).", "pesan-admin", true);
   }
   const tombol = el("form-produk").querySelector('button[type="submit"]');
   tombol.disabled = true;
@@ -865,6 +1052,7 @@ function pasangEvent() {
   el("tombol-keranjang").addEventListener("click", () => {
     renderKeranjang();
     el("dialog-keranjang").showModal();
+    if (pengguna) muatProvinsiAlamat();
   });
   el("form-auth").addEventListener("submit", prosesAuth);
   el("buka-mfa-admin").addEventListener("click", bukaPengaturanMfaAdmin);
@@ -886,6 +1074,10 @@ function pasangEvent() {
   });
   el("form-reset-password").addEventListener("submit", prosesResetPassword);
   el("form-checkout").addEventListener("submit", prosesCheckout);
+  el("alamat-provinsi").addEventListener("change", pilihProvinsiAlamat);
+  el("alamat-kabupaten").addEventListener("change", pilihKabupatenAlamat);
+  el("alamat-kecamatan").addEventListener("change", pilihKecamatanAlamat);
+  el("alamat-kelurahan").addEventListener("change", pilihKelurahanAlamat);
   el("form-produk").addEventListener("submit", simpanProduk);
   el("batal-edit").addEventListener("click", resetFormProduk);
   el("cari-produk").addEventListener("input", tampilkanProduk);
