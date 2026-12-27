@@ -569,6 +569,100 @@ async function prosesKeluar() {
   beriPesan("Kamu sudah keluar.");
 }
 
+// Tarif kurir dari Edge Function calculate-shipping.
+let tarifPengiriman = [];
+let tarifTerpilih = null;
+
+function bersihkanPilihanOngkir(pesan = "") {
+  tarifPengiriman = [];
+  tarifTerpilih = null;
+  const list = el("daftar-ongkir");
+  if (list) list.innerHTML = "";
+  if (el("checkout-pengiriman")) el("checkout-pengiriman").value = "";
+  if (el("ringkasan-ongkir")) el("ringkasan-ongkir").textContent = "";
+  if (pesan && el("pesan-ongkir")) el("pesan-ongkir").textContent = pesan;
+}
+
+function hitungSubtotalKeranjang() {
+  return keranjang.reduce((total, item) => {
+    const produk = daftarProduk.find(p => p.id === item.product_id);
+    return total + (produk ? Number(produk.price) * Number(item.quantity) : 0);
+  }, 0);
+}
+
+function pilihTarifPengiriman(index) {
+  const rate = tarifPengiriman[index];
+  if (!rate) return;
+  tarifTerpilih = rate;
+  el("checkout-pengiriman").value =
+    `${rate.courier_code.toUpperCase()} ${rate.courier_service_name}`;
+  const subtotal = hitungSubtotalKeranjang();
+  const ongkir = Number(rate.shipping_cost);
+  el("ringkasan-ongkir").textContent =
+    `Kurir: ${rate.courier_code.toUpperCase()} ${rate.courier_service_name} | Ongkir: ${rupiah(ongkir)} | Subtotal barang: ${rupiah(subtotal)} | Perkiraan total: ${rupiah(subtotal + ongkir)}.`;
+  renderDaftarOngkir();
+}
+
+function renderDaftarOngkir() {
+  const box = el("daftar-ongkir");
+  if (!box) return;
+  if (!tarifPengiriman.length) {
+    box.innerHTML = "";
+    return;
+  }
+  box.innerHTML = tarifPengiriman.map((rate, index) => `
+    <label class="baris-keranjang" style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #ddd;border-radius:10px;margin:8px 0;">
+      <input type="radio" name="pilihan-kurir" value="${index}" ${tarifTerpilih?.quote_id === rate.quote_id ? "checked" : ""}>
+      <span style="flex:1">
+        <strong>${escapeHTML(rate.courier_code.toUpperCase())} · ${escapeHTML(rate.courier_service_name)}</strong><br>
+        <small>${rate.etd ? `Estimasi: ${escapeHTML(rate.etd)}` : "Estimasi mengikuti layanan kurir"}</small>
+      </span>
+      <strong>${rupiah(rate.shipping_cost)}</strong>
+    </label>
+  `).join("");
+  box.querySelectorAll('input[name="pilihan-kurir"]').forEach(input => {
+    input.addEventListener("change", () => pilihTarifPengiriman(Number(input.value)));
+  });
+}
+
+async function cekOngkirBiteship() {
+  if (!pengguna) return beriPesan("Silakan login terlebih dahulu.", "pesan-ongkir", true);
+  if (!keranjang.length) return beriPesan("Keranjang masih kosong.", "pesan-ongkir", true);
+  const postalCode = el("checkout-kodepos").value.trim();
+  if (!/^[0-9]{5}$/.test(postalCode)) {
+    return beriPesan("Pilih desa/kelurahan yang memiliki kode pos terlebih dahulu.", "pesan-ongkir", true);
+  }
+
+  const button = el("btn-cari-ongkir");
+  button.disabled = true;
+  bersihkanPilihanOngkir("Sedang meminta tarif JNE, J&T, dan SiCepat...");
+  try {
+    const { data, error } = await db.functions.invoke("calculate-shipping", {
+      body: {
+        destination_postal_code: postalCode,
+        items: keranjang.map(item => ({
+          product_id: item.product_id,
+          quantity: item.quantity
+        }))
+      }
+    });
+    if (error) throw new Error(data?.error || error.message || "Gagal meminta tarif pengiriman.");
+    if (!data?.success) throw new Error(data?.error || "Biteship tidak mengembalikan tarif.");
+    tarifPengiriman = Array.isArray(data.rates) ? data.rates : [];
+    if (!tarifPengiriman.length) {
+      beriPesan(data.message || "Belum ada layanan kurir untuk tujuan ini.", "pesan-ongkir", true);
+      return;
+    }
+    beriPesan(`${tarifPengiriman.length} pilihan layanan kurir ditemukan. Pilih salah satu.`, "pesan-ongkir");
+    renderDaftarOngkir();
+  } catch (err) {
+    console.error("Cek ongkir error:", err);
+    beriPesan(err.message || "Tarif pengiriman gagal dimuat.", "pesan-ongkir", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 // Data alamat bertingkat dari Edge Function alamat-indonesia.
 const cacheAlamat = {
   provinsi: null,
@@ -752,11 +846,14 @@ async function prosesCheckout(event) {
     return beriPesan("Lengkapi provinsi, kabupaten/kota, kecamatan, desa/kelurahan, kode pos, dan detail alamat.", "pesan-checkout", true);
   }
 
-  // Pengaman sementara: alamat sudah dapat diuji, tetapi quote ongkir
-  // belum disambungkan ke fungsi SQL dan Midtrans. Cegah pesanan lama
-  // dibuat tanpa menyimpan kode pos dan biaya pengiriman.
+  if (!tarifTerpilih?.quote_id) {
+    return beriPesan("Pilih layanan kurir dan cek ongkir terlebih dahulu.", "pesan-checkout", true);
+  }
+
+  // Pengaman sementara: quote sudah dapat dipilih, tetapi validasi quote
+  // pada fungsi SQL dan sinkronisasi Midtrans/WhatsApp belum selesai.
   beriPesan(
-    "Alamat berhasil divalidasi. Integrasi tarif kurir dan total ongkir masih dalam tahap pemasangan. Checkout sementara belum diaktifkan agar pesanan tidak tercatat tanpa ongkir.",
+    "Tarif kurir berhasil dipilih. Pembuatan pesanan masih dikunci sampai validasi ongkir di database dan pembayaran selesai.",
     "pesan-checkout",
     true
   );
@@ -1074,10 +1171,11 @@ function pasangEvent() {
   });
   el("form-reset-password").addEventListener("submit", prosesResetPassword);
   el("form-checkout").addEventListener("submit", prosesCheckout);
-  el("alamat-provinsi").addEventListener("change", pilihProvinsiAlamat);
-  el("alamat-kabupaten").addEventListener("change", pilihKabupatenAlamat);
-  el("alamat-kecamatan").addEventListener("change", pilihKecamatanAlamat);
-  el("alamat-kelurahan").addEventListener("change", pilihKelurahanAlamat);
+  el("btn-cari-ongkir").addEventListener("click", cekOngkirBiteship);
+  el("alamat-provinsi").addEventListener("change", () => { bersihkanPilihanOngkir("Alamat berubah. Periksa tarif kembali."); pilihProvinsiAlamat(); });
+  el("alamat-kabupaten").addEventListener("change", () => { bersihkanPilihanOngkir("Alamat berubah. Periksa tarif kembali."); pilihKabupatenAlamat(); });
+  el("alamat-kecamatan").addEventListener("change", () => { bersihkanPilihanOngkir("Alamat berubah. Periksa tarif kembali."); pilihKecamatanAlamat(); });
+  el("alamat-kelurahan").addEventListener("change", () => { bersihkanPilihanOngkir("Alamat berubah. Periksa tarif kembali."); pilihKelurahanAlamat(); });
   el("form-produk").addEventListener("submit", simpanProduk);
   el("batal-edit").addEventListener("click", resetFormProduk);
   el("cari-produk").addEventListener("input", tampilkanProduk);
