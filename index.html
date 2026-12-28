@@ -10,8 +10,26 @@
   <script src="script-otp.js" defer></script>
 </head>
 <body>
+  <div class="ny-running-banner" aria-label="Informasi N/Y Fashion">
+    <div class="ny-running-track">
+      <div class="ny-running-content">
+        <span>✦ WELCOME TO N/Y FASHION</span><span>✦ ELEVATE YOUR STYLE</span>
+        <span>✦ KOLEKSI PRIA &amp; WANITA</span><span>✦ TEMUKAN GAYA TERBAIKMU</span>
+        <span>✦ FASHION PILIHAN UNTUK SETIAP MOMEN</span>
+      </div>
+      <div class="ny-running-content" aria-hidden="true">
+        <span>✦ WELCOME TO N/Y FASHION</span><span>✦ ELEVATE YOUR STYLE</span>
+        <span>✦ KOLEKSI PRIA &amp; WANITA</span><span>✦ TEMUKAN GAYA TERBAIKMU</span>
+        <span>✦ FASHION PILIHAN UNTUK SETIAP MOMEN</span>
+      </div>
+    </div>
+  </div>
+
   <header class="kepala">
-    <a class="logo" href="#beranda">N/Y <span>FASHION</span></a>
+    <a class="logo ny-brand-animated" href="#beranda" aria-label="N/Y Fashion - Beranda">
+      <span class="ny-brand-main"><span class="ny-brand-ny">N/Y</span><span class="ny-brand-fashion">FASHION</span></span>
+      <span class="ny-brand-shine" aria-hidden="true"></span>
+    </a>
     <nav class="menu">
       <a href="#beranda">Beranda</a><a href="#produk">Produk</a>
       <a href="#kategori">Kategori</a><a href="#tentang">Tentang Kami</a>
@@ -257,5 +275,18 @@
     </div>
   </dialog>
   <div id="notifikasi" class="notifikasi" role="status" aria-live="polite"></div>
+
+<!-- N/Y Fashion Floating WhatsApp -->
+<a
+  href="https://wa.me/6285359094943?text=Halo%20Admin%20N%2FY%20Fashion%2C%20saya%20ingin%20bertanya%20mengenai%20produk."
+  class="ny-whatsapp-float"
+  target="_blank"
+  rel="noopener noreferrer"
+  aria-label="Chat WhatsApp N/Y Fashion"
+>
+  <span class="ny-whatsapp-label">Butuh bantuan? Chat kami</span>
+  <span class="ny-whatsapp-icon">☏</span>
+</a>
+
 </body>
 </html>
