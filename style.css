@@ -149,3 +149,193 @@ button{cursor:pointer}
   text-decoration: underline;
 }
 
+/* N/Y Fashion Floating WhatsApp */
+.ny-whatsapp-float {
+  position: fixed;
+  right: 20px;
+  bottom: 25px;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.ny-whatsapp-label {
+  background: #ffffff;
+  color: #171717;
+  padding: 11px 15px;
+  border-radius: 25px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 3px 15px rgba(0,0,0,.15);
+}
+
+.ny-whatsapp-icon {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #25D366;
+  color: #ffffff;
+  font-size: 32px;
+  box-shadow: 0 4px 15px rgba(0,0,0,.2);
+  animation: ny-wa-pulse 2s infinite;
+}
+
+@keyframes ny-wa-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@media (max-width: 600px) {
+  .ny-whatsapp-float {
+    right: 15px;
+    bottom: 20px;
+  }
+}
+
+
+/* Banner berjalan N/Y Fashion di bagian paling atas */
+.ny-running-banner{
+  width:100%;
+  height:36px;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  background:linear-gradient(90deg,#080808,#21190d,#080808);
+  border-bottom:1px solid rgba(215,181,109,.55);
+  color:#e8cc91;
+  position:relative;
+  z-index:20;
+}
+.ny-running-track{
+  display:flex;
+  width:max-content;
+  min-width:max-content;
+  animation:ny-marquee 34s linear infinite;
+  will-change:transform;
+}
+.ny-running-content{
+  display:flex;
+  align-items:center;
+  flex-shrink:0;
+  white-space:nowrap;
+}
+.ny-running-content span{
+  display:inline-block;
+  padding:0 27px;
+  font-family:Georgia,serif;
+  font-size:11px;
+  font-weight:bold;
+  letter-spacing:2px;
+  line-height:36px;
+  text-shadow:0 0 8px rgba(215,181,109,.28);
+}
+@keyframes ny-marquee{
+  from{transform:translateX(0)}
+  to{transform:translateX(-50%)}
+}
+@media(max-width:600px){
+  .ny-running-banner{height:33px}
+  .ny-running-content span{
+    padding:0 18px;
+    font-size:10px;
+    letter-spacing:1.4px;
+    line-height:33px;
+  }
+  .ny-running-track{animation-duration:27s}
+}
+@media(prefers-reduced-motion:reduce){
+  .ny-running-track{animation:none}
+  .ny-running-banner{overflow-x:auto}
+}
+
+
+/* Animasi nama N/Y FASHION pada header */
+.ny-brand-animated{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  padding:7px 12px;
+  border-radius:5px;
+  background:linear-gradient(110deg,rgba(215,181,109,.04),rgba(215,181,109,.13),rgba(215,181,109,.04));
+  background-size:220% 100%;
+  animation:ny-brand-bg 6s ease-in-out infinite;
+}
+.ny-brand-main{
+  display:inline-flex;
+  align-items:baseline;
+  gap:9px;
+  position:relative;
+  z-index:2;
+  white-space:nowrap;
+}
+.ny-brand-ny{
+  color:#e8c77e!important;
+  display:inline-block;
+  font-family:Georgia,serif;
+  font-size:30px;
+  font-weight:700;
+  letter-spacing:1px;
+  text-shadow:0 0 5px rgba(232,199,126,.25);
+  animation:ny-brand-float 3.4s ease-in-out infinite;
+}
+.ny-brand-fashion{
+  color:#fff!important;
+  display:inline-block;
+  font-family:Georgia,serif;
+  font-size:29px;
+  font-weight:700;
+  letter-spacing:.5px;
+  text-shadow:0 0 5px rgba(255,255,255,.12);
+  animation:ny-fashion-glow 3.4s ease-in-out infinite;
+}
+.ny-brand-shine{
+  position:absolute;
+  z-index:1;
+  top:-40%;
+  left:-45%;
+  width:24%;
+  height:180%;
+  transform:skewX(-25deg);
+  background:linear-gradient(90deg,transparent,rgba(255,239,190,.75),transparent);
+  pointer-events:none;
+  animation:ny-brand-sweep 5.5s ease-in-out infinite;
+}
+@keyframes ny-brand-float{
+  0%,100%{transform:translateY(0);text-shadow:0 0 5px rgba(232,199,126,.25)}
+  50%{transform:translateY(-3px);text-shadow:0 0 13px rgba(232,199,126,.85)}
+}
+@keyframes ny-fashion-glow{
+  0%,100%{letter-spacing:.5px;text-shadow:0 0 4px rgba(255,255,255,.12)}
+  50%{letter-spacing:1.3px;text-shadow:0 0 11px rgba(255,255,255,.55)}
+}
+@keyframes ny-brand-sweep{
+  0%,20%{left:-45%;opacity:0}
+  30%{opacity:1}
+  58%{left:130%;opacity:0}
+  100%{left:130%;opacity:0}
+}
+@keyframes ny-brand-bg{
+  0%,100%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+}
+@media(max-width:768px){
+  .ny-brand-animated{padding:5px 8px}
+  .ny-brand-ny{font-size:29px}
+  .ny-brand-fashion{font-size:28px}
+}
+@media(max-width:380px){
+  .ny-brand-main{gap:6px}
+  .ny-brand-ny{font-size:25px}
+  .ny-brand-fashion{font-size:24px}
+}
+@media(prefers-reduced-motion:reduce){
+  .ny-brand-animated,.ny-brand-ny,.ny-brand-fashion,.ny-brand-shine{animation:none}
+}
+
