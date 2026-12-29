@@ -45,19 +45,19 @@
   <main>
     <section class="slider-banner" id="beranda">
       <div class="daftar-banner">
-        <div class="slide-banner aktif" style="background-image:url('banner-1.jpg')">
+        <div class="slide-banner aktif" style="background-image:url('https://images.unsplash.com/photo-1713885753849-3d32cfd3dd6d?w=1400')">
           <div class="lapisan-banner"></div><div class="isi-banner"><p>KOLEKSI PRIA</p><h1>Gaya Elegan<br>Setiap Hari</h1><span>Temukan pilihan pakaian pria untuk penampilan lebih percaya diri.</span><a href="#produk">Lihat Koleksi</a></div>
         </div>
-        <div class="slide-banner" style="background-image:url('banner-2.jpg')">
+        <div class="slide-banner" style="background-image:url('https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=1400')">
           <div class="lapisan-banner"></div><div class="isi-banner"><p>KOLEKSI WANITA</p><h1>Tampil Anggun<br>Dengan Gaya Anda</h1><span>Lengkapi penampilan dengan koleksi fashion wanita pilihan.</span><a href="#produk">Lihat Koleksi</a></div>
         </div>
-        <div class="slide-banner" style="background-image:url('banner-3.jpg')">
+        <div class="slide-banner" style="background-image:url('https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=1400')">
           <div class="lapisan-banner"></div><div class="isi-banner"><p>KOLEKSI SEPATU</p><h1>Langkah Nyaman<br>Lebih Bergaya</h1><span>Pilihan sepatu untuk melengkapi aktivitas dan penampilan Anda.</span><a href="#produk">Lihat Koleksi</a></div>
         </div>
-        <div class="slide-banner" style="background-image:url('banner-4.jpg')">
+        <div class="slide-banner" style="background-image:url('https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=1400')">
           <div class="lapisan-banner"></div><div class="isi-banner"><p>TAS DAN AKSESORI</p><h1>Detail Kecil<br>Gaya Istimewa</h1><span>Temukan tas dan aksesori untuk melengkapi gaya Anda.</span><a href="#produk">Lihat Koleksi</a></div>
         </div>
-        <div class="slide-banner" style="background-image:url('banner-5.jpg')">
+        <div class="slide-banner" style="background-image:url('https://images.unsplash.com/photo-1705111890673-cdaf80be22de?w=1400')">
           <div class="lapisan-banner"></div><div class="isi-banner"><p>KOLEKSI TERBARU</p><h1>Lengkapi Gaya Anda<br>Bersama N/Y Fashion</h1><span>Fashion pria dan wanita dalam satu tempat.</span><a href="#produk">Lihat Koleksi</a></div>
         </div>
       </div>
@@ -99,13 +99,30 @@
     <section class="panel-akun hidden" id="panel-admin">
       <h2>Dashboard Administrator</h2>
       <p>Kelola katalog produk dan pesanan N/Y Fashion.</p>
-      <div class="panel-form" id="panel-keamanan-admin" style="margin-bottom:20px;">
-        <h3>Keamanan Administrator (MFA)</h3>
-        <p>Tambahkan verifikasi dua langkah menggunakan aplikasi autentikator seperti Google Authenticator atau Microsoft Authenticator.</p>
-        <button id="buka-mfa-admin" class="tombol-utama" type="button">Atur Verifikasi Dua Langkah</button>
-        <p id="status-mfa-admin" class="pesan-status" aria-live="polite"></p>
+      <nav class="admin-tabs" aria-label="Menu dashboard administrator">
+        <button type="button" class="admin-tab aktif" data-admin-tab="ringkasan" aria-selected="true">Ringkasan</button>
+        <button type="button" class="admin-tab" data-admin-tab="pesanan" aria-selected="false">Pesanan</button>
+        <button type="button" class="admin-tab" data-admin-tab="produk" aria-selected="false">Produk</button>
+        <button type="button" class="admin-tab" data-admin-tab="keamanan" aria-selected="false">Keamanan</button>
+      </nav>
+
+      <div class="admin-tab-panel" data-admin-panel="ringkasan">
+        <div class="panel-form admin-welcome">
+          <h3>Selamat datang di Dashboard N/Y Fashion</h3>
+          <p>Gunakan menu di atas untuk mengelola pesanan, katalog produk, dan keamanan akun administrator.</p>
+          <p>Perubahan data produk dan pesanan akan tersimpan ke database toko.</p>
+        </div>
       </div>
-      <div class="admin-grid">
+
+      <div class="admin-tab-panel hidden" data-admin-panel="pesanan">
+        <div class="panel-form">
+          <h3>Daftar Pesanan</h3>
+          <div id="daftar-pesanan-admin">Memuat pesanan...</div>
+        </div>
+      </div>
+
+      <div class="admin-tab-panel hidden" data-admin-panel="produk">
+        <div class="admin-grid">
         <form id="form-produk" class="panel-form">
           <h3 id="judul-form-produk">Tambah Produk</h3>
           <input type="hidden" id="produk-id">
@@ -127,15 +144,21 @@
           <div class="tombol-baris"><button class="tombol-utama" type="submit">Simpan Produk</button><button class="tombol-sekunder" type="button" id="batal-edit">Batal</button></div>
           <p id="pesan-admin" class="pesan-status" aria-live="polite"></p>
         </form>
-        <div class="panel-form">
-          <h3>Daftar Pesanan</h3>
-          <div id="daftar-pesanan-admin">Memuat pesanan...</div>
         </div>
-      </div>
-      <div class="panel-form panel-daftar-produk-admin">
+        <div class="panel-form panel-daftar-produk-admin">
         <h3>Daftar Produk</h3>
         <p class="keterangan-admin">Pilih produk untuk mengubah informasi atau menghapusnya dari katalog.</p>
         <div id="daftar-produk-admin">Memuat produk...</div>
+        </div>
+      </div>
+
+      <div class="admin-tab-panel hidden" data-admin-panel="keamanan">
+        <div class="panel-form" id="panel-keamanan-admin">
+          <h3>Keamanan Administrator (MFA)</h3>
+          <p>Tambahkan verifikasi dua langkah menggunakan aplikasi autentikator seperti Google Authenticator atau Microsoft Authenticator.</p>
+          <button id="buka-mfa-admin" class="tombol-utama" type="button">Atur Verifikasi Dua Langkah</button>
+          <p id="status-mfa-admin" class="pesan-status" aria-live="polite"></p>
+        </div>
       </div>
     </section>
 
@@ -290,4 +313,3 @@
 
 </body>
 </html>
-
