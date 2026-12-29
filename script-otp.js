@@ -1179,7 +1179,22 @@ function mulaiOtomatisBanner() {
   waktuBanner = setInterval(() => pilihBanner((bannerAktif + 1) % 5), 5000);
 }
 
+function pilihTabAdmin(namaTab) {
+  document.querySelectorAll("[data-admin-tab]").forEach(tombol => {
+    const aktif = tombol.dataset.adminTab === namaTab;
+    tombol.classList.toggle("aktif", aktif);
+    tombol.setAttribute("aria-selected", String(aktif));
+  });
+  document.querySelectorAll("[data-admin-panel]").forEach(panel => {
+    panel.classList.toggle("hidden", panel.dataset.adminPanel !== namaTab);
+  });
+}
+
 function pasangEvent() {
+  document.querySelectorAll("[data-admin-tab]").forEach(tombol => {
+    tombol.addEventListener("click", () => pilihTabAdmin(tombol.dataset.adminTab));
+  });
+  pilihTabAdmin("ringkasan");
   el("tombol-masuk").addEventListener("click", bukaAuth);
   el("tombol-keluar").addEventListener("click", prosesKeluar);
   el("tombol-keranjang").addEventListener("click", () => {
