@@ -1064,10 +1064,41 @@ function tutupHalamanRiwayat() {
   if (profil?.role === "admin") el("panel-admin").classList.remove("hidden");
 }
 
+async function buatPengirimanAdmin(orderId, button) {
+  if (profil?.role !== "admin") {
+    return beriPesan("Akses administrator diperlukan.", "notifikasi", true);
+  }
+  if (!confirm("Buat pengiriman Biteship untuk pesanan ini? Pastikan pesanan dan alamat penerima sudah benar.")) return;
+
+  button.disabled = true;
+  const teksAwal = button.textContent;
+  button.textContent = "Membuat pengiriman...";
+  try {
+    const { data, error } = await db.functions.invoke("create-shipping", {
+      body: { order_id: orderId }
+    });
+    if (error) {
+      throw new Error(data?.error || error.message || "Gagal membuat pengiriman Biteship.");
+    }
+    if (!data?.success) {
+      throw new Error(data?.error || "Biteship belum berhasil membuat pengiriman.");
+    }
+    const resi = data.order?.waybill_id || data.order?.tracking_id || "Belum diterbitkan";
+    beriPesan(`Pengiriman berhasil dibuat. Nomor resi/pelacakan: ${resi}`);
+    await muatPesananAdmin();
+    await muatRiwayat();
+  } catch (err) {
+    console.error("Buat pengiriman Biteship error:", err);
+    beriPesan(err.message || "Pengiriman gagal dibuat.", "notifikasi", true);
+    button.disabled = false;
+    button.textContent = teksAwal;
+  }
+}
+
 async function muatPesananAdmin() {
   const box = el("daftar-pesanan-admin");
   const { data, error } = await db.from("orders")
-    .select("id,customer_name,customer_phone,total,status,created_at")
+    .select("id,customer_name,customer_phone,total,status,created_at,biteship_order_id,tracking_id,waybill_id,tracking_status")
     .order("created_at", { ascending: false }).limit(50);
   if (error) { box.textContent = "Pesanan belum dapat dimuat."; console.error(error); return; }
   if (!data?.length) { box.textContent = "Belum ada pesanan masuk."; return; }
@@ -1077,17 +1108,37 @@ async function muatPesananAdmin() {
       <span>${escapeHTML(o.customer_phone)} · ${new Date(o.created_at).toLocaleString("id-ID")}</span>
       <strong>${rupiah(o.total)}</strong>
       <label>Status pesanan
-        <select data-status-order="${o.id}">
+        <select data-status-order="${escapeHTML(o.id)}">
           ${["pending","confirmed","processing","shipped","completed","cancelled"].map(s => `<option value="${s}" ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
         </select>
       </label>
+      ${o.waybill_id ? `<p>Nomor resi: <strong>${escapeHTML(o.waybill_id)}</strong></p>` : ""}
+      ${o.tracking_status ? `<p>Status kurir: ${escapeHTML(o.tracking_status)}</p>` : ""}
+      ${["confirmed","processing"].includes(o.status) && !o.biteship_order_id && !o.tracking_id && !o.waybill_id
+        ? `<button type="button" class="tombol-utama" data-buat-pengiriman="${escapeHTML(o.id)}">Buat Pengiriman Biteship</button>`
+        : ""}
     </article>`).join("");
+
   box.querySelectorAll("[data-status-order]").forEach(select => {
     select.addEventListener("change", async () => {
-      const { error } = await db.from("orders").update({ status: select.value, updated_at: new Date().toISOString() }).eq("id", select.dataset.statusOrder);
-      if (error) { beriPesan(error.message, "notifikasi", true); return; }
+      select.disabled = true;
+      const { error } = await db.from("orders")
+        .update({ status: select.value, updated_at: new Date().toISOString() })
+        .eq("id", select.dataset.statusOrder);
+      if (error) {
+        beriPesan(error.message, "notifikasi", true);
+        select.disabled = false;
+        return;
+      }
       beriPesan("Status pesanan diperbarui.");
+      await muatPesananAdmin();
     });
+  });
+
+  box.querySelectorAll("[data-buat-pengiriman]").forEach(button => {
+    button.addEventListener("click", () =>
+      buatPengirimanAdmin(button.dataset.buatPengiriman, button)
+    );
   });
 }
 
