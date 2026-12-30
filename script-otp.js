@@ -963,6 +963,57 @@ async function prosesCheckout(event) {
   }
 }
 
+const namaStatusKurir = {
+  confirmed: "Permintaan pengiriman diterima",
+  allocated: "Kurir telah ditugaskan",
+  picking_up: "Kurir sedang menuju lokasi penjemputan",
+  picked: "Paket sudah diambil kurir",
+  dropping_off: "Paket sedang diantar ke tujuan",
+  in_transit: "Paket sedang dalam perjalanan",
+  delivered: "Paket sudah diterima",
+  rejected: "Pengiriman ditolak",
+  cancelled: "Pengiriman dibatalkan",
+  returned: "Paket dikembalikan kepada pengirim",
+  lost: "Paket dilaporkan hilang"
+};
+
+// Terjemahan status dan catatan perjalanan yang dikirim oleh Biteship/kurir.
+const terjemahanRiwayatKurir = {
+  "Courier order is confirmed. jnt has been notified to pick up.": "Pesanan pengiriman telah dikonfirmasi. J&T sudah diberi tahu untuk menjemput paket.",
+  "Courier is allocated and ready to pick up": "Kurir telah ditugaskan dan siap menjemput paket.",
+  "Courier is on the way to pick up location": "Kurir sedang menuju lokasi penjemputan.",
+  "Item has been picked by courier": "Paket sudah diambil oleh kurir.",
+  "Item is in transit": "Paket sedang dalam perjalanan.",
+  "Item is delivered": "Paket sudah diterima oleh penerima.",
+  "Order is delivered": "Pesanan sudah diterima.",
+  "Order is cancelled": "Pesanan dibatalkan.",
+  "Order is rejected": "Pesanan pengiriman ditolak."
+};
+
+function teksStatusKurir(status) {
+  const nilai = String(status || "").trim();
+  if (!nilai) return "Belum ada status";
+  const kunci = nilai.toLowerCase();
+  if (namaStatusKurir[kunci]) return namaStatusKurir[kunci];
+  if (terjemahanRiwayatKurir[nilai]) return terjemahanRiwayatKurir[nilai];
+  return nilai.replace(/_/g, " ");
+}
+
+function teksRiwayatKurir(catatan) {
+  const nilai = String(catatan || "").trim();
+  if (!nilai) return "Pembaruan pengiriman";
+  if (terjemahanRiwayatKurir[nilai]) return terjemahanRiwayatKurir[nilai];
+  // Terjemahkan variasi kalimat Inggris yang umum dikirim penyedia kurir.
+  if (/courier order is confirmed/i.test(nilai)) return "Pesanan pengiriman telah dikonfirmasi. Kurir sudah diberi tahu untuk menjemput paket.";
+  if (/courier is allocated/i.test(nilai)) return "Kurir telah ditugaskan dan siap menjemput paket.";
+  if (/courier is on the way to pick up/i.test(nilai)) return "Kurir sedang menuju lokasi penjemputan.";
+  if (/item has been picked by courier/i.test(nilai)) return "Paket sudah diambil oleh kurir.";
+  if (/in transit/i.test(nilai)) return "Paket sedang dalam perjalanan.";
+  if (/delivered/i.test(nilai)) return "Paket sudah diterima.";
+  if (/cancelled|canceled/i.test(nilai)) return "Pengiriman dibatalkan.";
+  return nilai;
+}
+
 async function muatRiwayat() {
   if (!pengguna) return;
   const wadah = el("daftar-riwayat");
@@ -983,56 +1034,6 @@ async function muatRiwayat() {
     processing: "Sedang diproses", shipped: "Dalam pengiriman",
     completed: "Selesai", cancelled: "Dibatalkan"
   };
-  const namaStatusKurir = {
-    confirmed: "Permintaan pengiriman diterima",
-    allocated: "Kurir telah ditugaskan",
-    picking_up: "Kurir sedang menuju lokasi penjemputan",
-    picked: "Paket sudah diambil kurir",
-    dropping_off: "Paket sedang diantar ke tujuan",
-    in_transit: "Paket sedang dalam perjalanan",
-    delivered: "Paket sudah diterima",
-    rejected: "Pengiriman ditolak",
-    cancelled: "Pengiriman dibatalkan",
-    returned: "Paket dikembalikan kepada pengirim",
-    lost: "Paket dilaporkan hilang"
-  };
-
-  // Terjemahan status dan catatan perjalanan yang dikirim oleh Biteship/kurir.
-  const terjemahanRiwayatKurir = {
-    "Courier order is confirmed. jnt has been notified to pick up.": "Pesanan pengiriman telah dikonfirmasi. J&T sudah diberi tahu untuk menjemput paket.",
-    "Courier is allocated and ready to pick up": "Kurir telah ditugaskan dan siap menjemput paket.",
-    "Courier is on the way to pick up location": "Kurir sedang menuju lokasi penjemputan.",
-    "Item has been picked by courier": "Paket sudah diambil oleh kurir.",
-    "Item is in transit": "Paket sedang dalam perjalanan.",
-    "Item is delivered": "Paket sudah diterima oleh penerima.",
-    "Order is delivered": "Pesanan sudah diterima.",
-    "Order is cancelled": "Pesanan dibatalkan.",
-    "Order is rejected": "Pesanan pengiriman ditolak."
-  };
-
-  function teksStatusKurir(status) {
-    const nilai = String(status || "").trim();
-    if (!nilai) return "Belum ada status";
-    const kunci = nilai.toLowerCase();
-    if (namaStatusKurir[kunci]) return namaStatusKurir[kunci];
-    if (terjemahanRiwayatKurir[nilai]) return terjemahanRiwayatKurir[nilai];
-    return nilai.replace(/_/g, " ");
-  }
-
-  function teksRiwayatKurir(catatan) {
-    const nilai = String(catatan || "").trim();
-    if (!nilai) return "Pembaruan pengiriman";
-    if (terjemahanRiwayatKurir[nilai]) return terjemahanRiwayatKurir[nilai];
-    // Terjemahkan variasi kalimat Inggris yang umum dikirim penyedia kurir.
-    if (/courier order is confirmed/i.test(nilai)) return "Pesanan pengiriman telah dikonfirmasi. Kurir sudah diberi tahu untuk menjemput paket.";
-    if (/courier is allocated/i.test(nilai)) return "Kurir telah ditugaskan dan siap menjemput paket.";
-    if (/courier is on the way to pick up/i.test(nilai)) return "Kurir sedang menuju lokasi penjemputan.";
-    if (/item has been picked by courier/i.test(nilai)) return "Paket sudah diambil oleh kurir.";
-    if (/in transit/i.test(nilai)) return "Paket sedang dalam perjalanan.";
-    if (/delivered/i.test(nilai)) return "Paket sudah diterima.";
-    if (/cancelled|canceled/i.test(nilai)) return "Pengiriman dibatalkan.";
-    return nilai;
-  }
   wadah.innerHTML = data.map(o => {
     const statusKurir = String(o.tracking_status || "").toLowerCase();
     const statusTampilan = namaStatusKurir[statusKurir] || namaStatus[o.status] || o.status || "Diproses";
@@ -1056,6 +1057,7 @@ async function muatRiwayat() {
       </div>
     </article>`;
   }).join("");
+
 
   wadah.querySelectorAll("[data-lacak-pesanan]").forEach(button => {
     button.addEventListener("click", () => lacakPesanan(button.dataset.lacakPesanan, button));
