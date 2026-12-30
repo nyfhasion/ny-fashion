@@ -988,14 +988,51 @@ async function muatRiwayat() {
     allocated: "Kurir telah ditugaskan",
     picking_up: "Kurir sedang menuju lokasi penjemputan",
     picked: "Paket sudah diambil kurir",
-    dropping_off: "Paket sedang dalam perjalanan",
+    dropping_off: "Paket sedang diantar ke tujuan",
     in_transit: "Paket sedang dalam perjalanan",
     delivered: "Paket sudah diterima",
     rejected: "Pengiriman ditolak",
     cancelled: "Pengiriman dibatalkan",
-    returned: "Paket dikembalikan",
+    returned: "Paket dikembalikan kepada pengirim",
     lost: "Paket dilaporkan hilang"
   };
+
+  // Terjemahan status dan catatan perjalanan yang dikirim oleh Biteship/kurir.
+  const terjemahanRiwayatKurir = {
+    "Courier order is confirmed. jnt has been notified to pick up.": "Pesanan pengiriman telah dikonfirmasi. J&T sudah diberi tahu untuk menjemput paket.",
+    "Courier is allocated and ready to pick up": "Kurir telah ditugaskan dan siap menjemput paket.",
+    "Courier is on the way to pick up location": "Kurir sedang menuju lokasi penjemputan.",
+    "Item has been picked by courier": "Paket sudah diambil oleh kurir.",
+    "Item is in transit": "Paket sedang dalam perjalanan.",
+    "Item is delivered": "Paket sudah diterima oleh penerima.",
+    "Order is delivered": "Pesanan sudah diterima.",
+    "Order is cancelled": "Pesanan dibatalkan.",
+    "Order is rejected": "Pesanan pengiriman ditolak."
+  };
+
+  function teksStatusKurir(status) {
+    const nilai = String(status || "").trim();
+    if (!nilai) return "Belum ada status";
+    const kunci = nilai.toLowerCase();
+    if (namaStatusKurir[kunci]) return namaStatusKurir[kunci];
+    if (terjemahanRiwayatKurir[nilai]) return terjemahanRiwayatKurir[nilai];
+    return nilai.replace(/_/g, " ");
+  }
+
+  function teksRiwayatKurir(catatan) {
+    const nilai = String(catatan || "").trim();
+    if (!nilai) return "Pembaruan pengiriman";
+    if (terjemahanRiwayatKurir[nilai]) return terjemahanRiwayatKurir[nilai];
+    // Terjemahkan variasi kalimat Inggris yang umum dikirim penyedia kurir.
+    if (/courier order is confirmed/i.test(nilai)) return "Pesanan pengiriman telah dikonfirmasi. Kurir sudah diberi tahu untuk menjemput paket.";
+    if (/courier is allocated/i.test(nilai)) return "Kurir telah ditugaskan dan siap menjemput paket.";
+    if (/courier is on the way to pick up/i.test(nilai)) return "Kurir sedang menuju lokasi penjemputan.";
+    if (/item has been picked by courier/i.test(nilai)) return "Paket sudah diambil oleh kurir.";
+    if (/in transit/i.test(nilai)) return "Paket sedang dalam perjalanan.";
+    if (/delivered/i.test(nilai)) return "Paket sudah diterima.";
+    if (/cancelled|canceled/i.test(nilai)) return "Pengiriman dibatalkan.";
+    return nilai;
+  }
   wadah.innerHTML = data.map(o => {
     const statusKurir = String(o.tracking_status || "").toLowerCase();
     const statusTampilan = namaStatusKurir[statusKurir] || namaStatus[o.status] || o.status || "Diproses";
@@ -1020,7 +1057,6 @@ async function muatRiwayat() {
     </article>`;
   }).join("");
 
-
   wadah.querySelectorAll("[data-lacak-pesanan]").forEach(button => {
     button.addEventListener("click", () => lacakPesanan(button.dataset.lacakPesanan, button));
   });
@@ -1044,12 +1080,12 @@ async function lacakPesanan(orderId, button) {
     const tracking = data.tracking;
     const riwayat = Array.isArray(tracking.history) ? tracking.history : [];
     hasil.innerHTML = `
-      <div class="status-riwayat">Status terbaru: ${escapeHTML(tracking.status || "Belum ada status")}</div>
+      <div class="status-riwayat">Status terbaru: ${escapeHTML(teksStatusKurir(tracking.status))}</div>
       ${tracking.waybill_id ? `<p>Nomor resi: <strong>${escapeHTML(tracking.waybill_id)}</strong></p>` : ""}
       ${tracking.link ? `<p><a href="${escapeHTML(tracking.link)}" target="_blank" rel="noopener noreferrer">Buka pelacakan di Biteship/kurir</a></p>` : ""}
       ${riwayat.length ? `<strong>Riwayat perjalanan</strong><ul>${riwayat.slice(0, 10).map(item => {
         const waktu = item.updated_at ? new Date(item.updated_at).toLocaleString("id-ID") : "Waktu tidak tersedia";
-        const keterangan = item.note || item.status || "Pembaruan pengiriman";
+        const keterangan = teksRiwayatKurir(item.note || item.status);
         return `<li><strong>${escapeHTML(keterangan)}</strong><br><small>${escapeHTML(waktu)}</small></li>`;
       }).join("")}</ul>` : "<small>Belum ada riwayat perjalanan dari kurir.</small>"}
     `;
