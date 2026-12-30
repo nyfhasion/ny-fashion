@@ -179,6 +179,10 @@ async function perbaruiStatusAkun() {
   }
   el("panel-admin").classList.toggle("hidden", !aksesAdminDiizinkan);
   el("panel-riwayat").classList.toggle("hidden", !pengguna);
+  el("tombol-riwayat").classList.toggle("hidden", !pengguna);
+  if (!pengguna && document.body.classList.contains("mode-halaman-riwayat")) {
+    tutupHalamanRiwayat();
+  }
   if (aksesAdminDiizinkan) {
     await muatPesananAdmin();
     await muatProdukAdmin();
@@ -565,6 +569,7 @@ async function prosesKeluar() {
   const { error } = await db.auth.signOut();
   if (error) return beriPesan(error.message, "notifikasi", true);
   pengguna = null; profil = null;
+  tutupHalamanRiwayat();
   await perbaruiStatusAkun();
   beriPesan("Kamu sudah keluar.");
 }
@@ -960,22 +965,54 @@ async function prosesCheckout(event) {
 
 async function muatRiwayat() {
   if (!pengguna) return;
+  const wadah = el("daftar-riwayat");
+  wadah.textContent = "Memuat riwayat pesanan...";
   const { data, error } = await db.from("orders")
     .select("id,created_at,total,status,order_items(product_name,price,quantity,subtotal)")
     .order("created_at", { ascending: false });
   if (error) {
-    el("daftar-riwayat").textContent = "Riwayat pesanan belum dapat dimuat.";
+    wadah.textContent = "Riwayat pesanan belum dapat dimuat. Silakan coba lagi.";
     console.error(error); return;
   }
   if (!data?.length) {
-    el("daftar-riwayat").textContent = "Belum ada pesanan.";
+    wadah.textContent = "Belum ada pesanan.";
     return;
   }
-  el("daftar-riwayat").innerHTML = data.map(o => `
-    <article class="pesanan-card"><strong>Pesanan ${escapeHTML(o.id.slice(0, 8))}</strong>
-    <span>${new Date(o.created_at).toLocaleString("id-ID")}</span>
-    <span>Status: ${escapeHTML(o.status)}</span><strong>${rupiah(o.total)}</strong>
-    <ul>${(o.order_items || []).map(i => `<li>${escapeHTML(i.product_name)} × ${i.quantity} — ${rupiah(i.subtotal)}</li>`).join("")}</ul></article>`).join("");
+  const namaStatus = {
+    pending: "Menunggu konfirmasi", confirmed: "Dikonfirmasi",
+    processing: "Sedang diproses", shipped: "Dalam pengiriman",
+    completed: "Selesai", cancelled: "Dibatalkan"
+  };
+  wadah.innerHTML = data.map(o => `
+    <article class="pesanan-card">
+      <strong>Pesanan #${escapeHTML(o.id.slice(0, 8).toUpperCase())}</strong>
+      <span>${new Date(o.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</span>
+      <span class="status-riwayat">Status: ${escapeHTML(namaStatus[o.status] || o.status || "Diproses")}</span>
+      <strong>Total: ${rupiah(o.total)}</strong>
+      <div><strong>Produk dipesan</strong>
+        <ul>${(o.order_items || []).map(i => `<li>${escapeHTML(i.product_name)} × ${Number(i.quantity)} — ${rupiah(i.subtotal)}</li>`).join("")}</ul>
+      </div>
+    </article>`).join("");
+}
+
+function bukaHalamanRiwayat() {
+  if (!pengguna) {
+    bukaAuth();
+    beriPesan("Masuk terlebih dahulu untuk melihat riwayat pesanan.");
+    return;
+  }
+  document.body.classList.add("mode-halaman-riwayat");
+  ["beranda", "kategori", "produk", "panel-admin", "tentang"].forEach(id => el(id)?.classList.add("hidden"));
+  el("panel-riwayat").classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  muatRiwayat();
+}
+
+function tutupHalamanRiwayat() {
+  document.body.classList.remove("mode-halaman-riwayat");
+  ["beranda", "kategori", "produk", "tentang"].forEach(id => el(id)?.classList.remove("hidden"));
+  el("panel-riwayat").classList.add("hidden");
+  if (profil?.role === "admin") el("panel-admin").classList.remove("hidden");
 }
 
 async function muatPesananAdmin() {
@@ -1197,6 +1234,8 @@ function pasangEvent() {
   pilihTabAdmin("ringkasan");
   el("tombol-masuk").addEventListener("click", bukaAuth);
   el("tombol-keluar").addEventListener("click", prosesKeluar);
+  el("tombol-riwayat").addEventListener("click", bukaHalamanRiwayat);
+  el("tombol-kembali-riwayat").addEventListener("click", tutupHalamanRiwayat);
   el("tombol-keranjang").addEventListener("click", () => {
     renderKeranjang();
     el("dialog-keranjang").showModal();
