@@ -997,7 +997,7 @@ async function muatRiwayat() {
         <span>Kurir: ${escapeHTML([o.courier_code, o.courier_service].filter(Boolean).join(" ") || "Belum tersedia")}</span>
         ${o.waybill_id ? `<span>Nomor resi: <strong>${escapeHTML(o.waybill_id)}</strong></span>` : ""}
         ${o.tracking_status ? `<span>Status kurir: ${escapeHTML(o.tracking_status)}</span>` : ""}
-        ${o.tracking_id ? `<button type="button" class="tombol-utama" data-lacak-pesanan="${escapeHTML(o.id)}">Lacak Pengiriman</button>` : `<small>Nomor pelacakan akan muncul setelah admin membuat pengiriman.</small>`}
+        ${(o.tracking_id || o.waybill_id) ? `<button type="button" class="tombol-utama" data-lacak-pesanan="${escapeHTML(o.id)}">Lacak Pengiriman</button>` : `<small>Nomor pelacakan akan muncul setelah admin membuat pengiriman.</small>`}
         ${o.tracking_url ? `<a href="${escapeHTML(o.tracking_url)}" target="_blank" rel="noopener noreferrer">Buka halaman pelacakan kurir</a>` : ""}
         <div class="hasil-pelacakan" aria-live="polite"></div>
       </div>
