@@ -16,7 +16,6 @@ let emailPendaftaranOTP = "";
 let bannerAktif = 0;
 let waktuBanner = null;
 let kategoriAktif = "";
-let intervalPantauStatusKurir = null;
 
 const el = (id) => document.getElementById(id);
 const rupiah = (angka) => new Intl.NumberFormat("id-ID", {
@@ -964,63 +963,6 @@ async function prosesCheckout(event) {
   }
 }
 
-function labelStatusKurir(status) {
-  const labels = {
-    confirmed: "Pengiriman dikonfirmasi",
-    allocated: "Kurir siap mengambil paket",
-    picking_up: "Kurir sedang mengambil paket",
-    picked: "Paket sudah diambil kurir",
-    dropping_off: "Paket sedang diantar",
-    delivered: "Paket telah diterima",
-    rejected: "Pengiriman ditolak",
-    cancelled: "Pengiriman dibatalkan",
-    courier_not_found: "Kurir belum ditemukan",
-    returned: "Paket dikembalikan",
-    on_hold: "Pengiriman tertunda",
-    disposed: "Paket tidak dapat dikirim",
-    lost: "Paket dilaporkan hilang"
-  };
-  if (!status) return "Menunggu pembaruan kurir";
-  return labels[String(status).toLowerCase()] || String(status).replaceAll("_", " ");
-}
-
-async function perbaruiStatusKurirOtomatis() {
-  if (!pengguna || !document.body.classList.contains("mode-halaman-riwayat")) return;
-  const { data, error } = await db.from("orders")
-    .select("id,status,tracking_status");
-  if (error || !Array.isArray(data)) {
-    if (error) console.warn("Pembaruan status kurir otomatis gagal:", error.message);
-    return;
-  }
-  data.forEach(order => {
-    const card = document.querySelector(`[data-pesanan-card="${CSS.escape(order.id)}"]`);
-    if (!card) return;
-    const statusKurir = card.querySelector("[data-status-kurir]");
-    if (statusKurir) statusKurir.textContent = `Status kurir: ${labelStatusKurir(order.tracking_status)}`;
-    const statusPesanan = card.querySelector("[data-status-pesanan]");
-    if (statusPesanan) statusPesanan.textContent = `Status pesanan: ${namaStatusPesanan(order.status)}`;
-  });
-}
-
-function mulaiPantauStatusKurir() {
-  if (intervalPantauStatusKurir) clearInterval(intervalPantauStatusKurir);
-  intervalPantauStatusKurir = setInterval(perbaruiStatusKurirOtomatis, 30000);
-}
-
-function hentikanPantauStatusKurir() {
-  if (intervalPantauStatusKurir) clearInterval(intervalPantauStatusKurir);
-  intervalPantauStatusKurir = null;
-}
-
-function namaStatusPesanan(status) {
-  const labels = {
-    pending: "Menunggu konfirmasi", confirmed: "Dikonfirmasi",
-    processing: "Sedang diproses", shipped: "Dalam pengiriman",
-    completed: "Selesai", cancelled: "Dibatalkan"
-  };
-  return labels[status] || status || "Diproses";
-}
-
 async function muatRiwayat() {
   if (!pengguna) return;
   const wadah = el("daftar-riwayat");
@@ -1036,11 +978,32 @@ async function muatRiwayat() {
     wadah.textContent = "Belum ada pesanan.";
     return;
   }
-  wadah.innerHTML = data.map(o => `
+  const namaStatus = {
+    pending: "Menunggu konfirmasi", confirmed: "Dikonfirmasi",
+    processing: "Sedang diproses", shipped: "Dalam pengiriman",
+    completed: "Selesai", cancelled: "Dibatalkan"
+  };
+  const namaStatusKurir = {
+    confirmed: "Permintaan pengiriman diterima",
+    allocated: "Kurir telah ditugaskan",
+    picking_up: "Kurir sedang menuju lokasi penjemputan",
+    picked: "Paket sudah diambil kurir",
+    dropping_off: "Paket sedang dalam perjalanan",
+    in_transit: "Paket sedang dalam perjalanan",
+    delivered: "Paket sudah diterima",
+    rejected: "Pengiriman ditolak",
+    cancelled: "Pengiriman dibatalkan",
+    returned: "Paket dikembalikan",
+    lost: "Paket dilaporkan hilang"
+  };
+  wadah.innerHTML = data.map(o => {
+    const statusKurir = String(o.tracking_status || "").toLowerCase();
+    const statusTampilan = namaStatusKurir[statusKurir] || namaStatus[o.status] || o.status || "Diproses";
+    return `
     <article class="pesanan-card" data-pesanan-card="${escapeHTML(o.id)}">
       <strong>Pesanan #${escapeHTML(o.id.slice(0, 8).toUpperCase())}</strong>
       <span>${new Date(o.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</span>
-      <span class="status-riwayat" data-status-pesanan>Status pesanan: ${escapeHTML(namaStatusPesanan(o.status))}</span>
+      <span class="status-riwayat">Status pesanan: ${escapeHTML(statusTampilan)}</span>
       <strong>Total: ${rupiah(o.total)}</strong>
       <div><strong>Produk dipesan</strong>
         <ul>${(o.order_items || []).map(i => `<li>${escapeHTML(i.product_name)} × ${Number(i.quantity)} — ${rupiah(i.subtotal)}</li>`).join("")}</ul>
@@ -1049,12 +1012,14 @@ async function muatRiwayat() {
         <strong>Informasi pengiriman</strong>
         <span>Kurir: ${escapeHTML([o.courier_code, o.courier_service].filter(Boolean).join(" ") || "Belum tersedia")}</span>
         ${o.waybill_id ? `<span>Nomor resi: <strong>${escapeHTML(o.waybill_id)}</strong></span>` : ""}
-        <span data-status-kurir>Status kurir: ${escapeHTML(labelStatusKurir(o.tracking_status))}</span>
-        ${o.tracking_id ? `<button type="button" class="tombol-utama" data-lacak-pesanan="${escapeHTML(o.id)}">Lihat Riwayat Perjalanan</button>` : `<small>Nomor pelacakan akan muncul setelah admin membuat pengiriman.</small>`}
+        ${o.tracking_status ? `<span>Status kurir: ${escapeHTML(namaStatusKurir[String(o.tracking_status).toLowerCase()] || o.tracking_status)}</span>` : ""}
+        ${o.tracking_id ? `<button type="button" class="tombol-utama" data-lacak-pesanan="${escapeHTML(o.id)}">Lacak Pengiriman</button>` : `<small>Nomor pelacakan akan muncul setelah admin membuat pengiriman.</small>`}
         ${o.tracking_url ? `<a href="${escapeHTML(o.tracking_url)}" target="_blank" rel="noopener noreferrer">Buka halaman pelacakan kurir</a>` : ""}
         <div class="hasil-pelacakan" aria-live="polite"></div>
       </div>
-    </article>`).join("");
+    </article>`;
+  }).join("");
+
 
   wadah.querySelectorAll("[data-lacak-pesanan]").forEach(button => {
     button.addEventListener("click", () => lacakPesanan(button.dataset.lacakPesanan, button));
@@ -1079,7 +1044,7 @@ async function lacakPesanan(orderId, button) {
     const tracking = data.tracking;
     const riwayat = Array.isArray(tracking.history) ? tracking.history : [];
     hasil.innerHTML = `
-      <div class="status-riwayat">Status terbaru: ${escapeHTML(labelStatusKurir(tracking.status))}</div>
+      <div class="status-riwayat">Status terbaru: ${escapeHTML(tracking.status || "Belum ada status")}</div>
       ${tracking.waybill_id ? `<p>Nomor resi: <strong>${escapeHTML(tracking.waybill_id)}</strong></p>` : ""}
       ${tracking.link ? `<p><a href="${escapeHTML(tracking.link)}" target="_blank" rel="noopener noreferrer">Buka pelacakan di Biteship/kurir</a></p>` : ""}
       ${riwayat.length ? `<strong>Riwayat perjalanan</strong><ul>${riwayat.slice(0, 10).map(item => {
@@ -1093,7 +1058,7 @@ async function lacakPesanan(orderId, button) {
     hasil.textContent = err.message || "Status pengiriman belum dapat diambil.";
   } finally {
     button.disabled = false;
-    button.textContent = "Lihat Riwayat Perjalanan";
+    button.textContent = "Perbarui Pelacakan";
   }
 }
 
@@ -1108,52 +1073,19 @@ function bukaHalamanRiwayat() {
   el("panel-riwayat").classList.remove("hidden");
   window.scrollTo({ top: 0, behavior: "smooth" });
   muatRiwayat();
-  mulaiPantauStatusKurir();
 }
 
 function tutupHalamanRiwayat() {
-  hentikanPantauStatusKurir();
   document.body.classList.remove("mode-halaman-riwayat");
   ["beranda", "kategori", "produk", "tentang"].forEach(id => el(id)?.classList.remove("hidden"));
   el("panel-riwayat").classList.add("hidden");
   if (profil?.role === "admin") el("panel-admin").classList.remove("hidden");
 }
 
-async function buatPengirimanAdmin(orderId, button) {
-  if (profil?.role !== "admin") {
-    return beriPesan("Akses administrator diperlukan.", "notifikasi", true);
-  }
-  if (!confirm("Buat pengiriman Biteship untuk pesanan ini? Pastikan pesanan dan alamat penerima sudah benar.")) return;
-
-  button.disabled = true;
-  const teksAwal = button.textContent;
-  button.textContent = "Membuat pengiriman...";
-  try {
-    const { data, error } = await db.functions.invoke("create-shipping", {
-      body: { order_id: orderId }
-    });
-    if (error) {
-      throw new Error(data?.error || error.message || "Gagal membuat pengiriman Biteship.");
-    }
-    if (!data?.success) {
-      throw new Error(data?.error || "Biteship belum berhasil membuat pengiriman.");
-    }
-    const resi = data.order?.waybill_id || data.order?.tracking_id || "Belum diterbitkan";
-    beriPesan(`Pengiriman berhasil dibuat. Nomor resi/pelacakan: ${resi}`);
-    await muatPesananAdmin();
-    await muatRiwayat();
-  } catch (err) {
-    console.error("Buat pengiriman Biteship error:", err);
-    beriPesan(err.message || "Pengiriman gagal dibuat.", "notifikasi", true);
-    button.disabled = false;
-    button.textContent = teksAwal;
-  }
-}
-
 async function muatPesananAdmin() {
   const box = el("daftar-pesanan-admin");
   const { data, error } = await db.from("orders")
-    .select("id,customer_name,customer_phone,total,status,created_at,biteship_order_id,tracking_id,waybill_id,tracking_status")
+    .select("id,customer_name,customer_phone,total,status,created_at")
     .order("created_at", { ascending: false }).limit(50);
   if (error) { box.textContent = "Pesanan belum dapat dimuat."; console.error(error); return; }
   if (!data?.length) { box.textContent = "Belum ada pesanan masuk."; return; }
@@ -1163,37 +1095,17 @@ async function muatPesananAdmin() {
       <span>${escapeHTML(o.customer_phone)} · ${new Date(o.created_at).toLocaleString("id-ID")}</span>
       <strong>${rupiah(o.total)}</strong>
       <label>Status pesanan
-        <select data-status-order="${escapeHTML(o.id)}">
+        <select data-status-order="${o.id}">
           ${["pending","confirmed","processing","shipped","completed","cancelled"].map(s => `<option value="${s}" ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
         </select>
       </label>
-      ${o.waybill_id ? `<p>Nomor resi: <strong>${escapeHTML(o.waybill_id)}</strong></p>` : ""}
-      ${o.tracking_status ? `<p>Status kurir: ${escapeHTML(o.tracking_status)}</p>` : ""}
-      ${["confirmed","processing"].includes(o.status) && !o.biteship_order_id && !o.tracking_id && !o.waybill_id
-        ? `<button type="button" class="tombol-utama" data-buat-pengiriman="${escapeHTML(o.id)}">Buat Pengiriman Biteship</button>`
-        : ""}
     </article>`).join("");
-
   box.querySelectorAll("[data-status-order]").forEach(select => {
     select.addEventListener("change", async () => {
-      select.disabled = true;
-      const { error } = await db.from("orders")
-        .update({ status: select.value, updated_at: new Date().toISOString() })
-        .eq("id", select.dataset.statusOrder);
-      if (error) {
-        beriPesan(error.message, "notifikasi", true);
-        select.disabled = false;
-        return;
-      }
+      const { error } = await db.from("orders").update({ status: select.value, updated_at: new Date().toISOString() }).eq("id", select.dataset.statusOrder);
+      if (error) { beriPesan(error.message, "notifikasi", true); return; }
       beriPesan("Status pesanan diperbarui.");
-      await muatPesananAdmin();
     });
-  });
-
-  box.querySelectorAll("[data-buat-pengiriman]").forEach(button => {
-    button.addEventListener("click", () =>
-      buatPengirimanAdmin(button.dataset.buatPengiriman, button)
-    );
   });
 }
 
