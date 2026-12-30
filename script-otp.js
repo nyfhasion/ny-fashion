@@ -968,7 +968,7 @@ async function muatRiwayat() {
   const wadah = el("daftar-riwayat");
   wadah.textContent = "Memuat riwayat pesanan...";
   const { data, error } = await db.from("orders")
-    .select("id,created_at,total,status,order_items(product_name,price,quantity,subtotal)")
+    .select("id,created_at,total,status,courier_code,courier_service,tracking_id,waybill_id,tracking_status,tracking_url,order_items(product_name,price,quantity,subtotal)")
     .order("created_at", { ascending: false });
   if (error) {
     wadah.textContent = "Riwayat pesanan belum dapat dimuat. Silakan coba lagi.";
@@ -984,15 +984,64 @@ async function muatRiwayat() {
     completed: "Selesai", cancelled: "Dibatalkan"
   };
   wadah.innerHTML = data.map(o => `
-    <article class="pesanan-card">
+    <article class="pesanan-card" data-pesanan-card="${escapeHTML(o.id)}">
       <strong>Pesanan #${escapeHTML(o.id.slice(0, 8).toUpperCase())}</strong>
       <span>${new Date(o.created_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</span>
-      <span class="status-riwayat">Status: ${escapeHTML(namaStatus[o.status] || o.status || "Diproses")}</span>
+      <span class="status-riwayat">Status pesanan: ${escapeHTML(namaStatus[o.status] || o.status || "Diproses")}</span>
       <strong>Total: ${rupiah(o.total)}</strong>
       <div><strong>Produk dipesan</strong>
         <ul>${(o.order_items || []).map(i => `<li>${escapeHTML(i.product_name)} × ${Number(i.quantity)} — ${rupiah(i.subtotal)}</li>`).join("")}</ul>
       </div>
+      <div class="info-pelacakan">
+        <strong>Informasi pengiriman</strong>
+        <span>Kurir: ${escapeHTML([o.courier_code, o.courier_service].filter(Boolean).join(" ") || "Belum tersedia")}</span>
+        ${o.waybill_id ? `<span>Nomor resi: <strong>${escapeHTML(o.waybill_id)}</strong></span>` : ""}
+        ${o.tracking_status ? `<span>Status kurir: ${escapeHTML(o.tracking_status)}</span>` : ""}
+        ${o.tracking_id ? `<button type="button" class="tombol-utama" data-lacak-pesanan="${escapeHTML(o.id)}">Lacak Pengiriman</button>` : `<small>Nomor pelacakan akan muncul setelah admin membuat pengiriman.</small>`}
+        ${o.tracking_url ? `<a href="${escapeHTML(o.tracking_url)}" target="_blank" rel="noopener noreferrer">Buka halaman pelacakan kurir</a>` : ""}
+        <div class="hasil-pelacakan" aria-live="polite"></div>
+      </div>
     </article>`).join("");
+
+  wadah.querySelectorAll("[data-lacak-pesanan]").forEach(button => {
+    button.addEventListener("click", () => lacakPesanan(button.dataset.lacakPesanan, button));
+  });
+}
+
+async function lacakPesanan(orderId, button) {
+  if (!pengguna) return beriPesan("Silakan masuk untuk melacak pesanan.");
+  const card = button.closest("[data-pesanan-card]");
+  const hasil = card?.querySelector(".hasil-pelacakan");
+  if (!hasil) return;
+  button.disabled = true;
+  button.textContent = "Sedang mengambil status...";
+  hasil.textContent = "Menghubungkan ke Biteship...";
+  try {
+    const { data, error } = await db.functions.invoke("track-shipping", {
+      body: { order_id: orderId }
+    });
+    if (error) throw new Error(data?.error || error.message || "Pelacakan gagal diproses.");
+    if (!data?.success || !data?.tracking) throw new Error(data?.error || "Data pelacakan belum tersedia.");
+
+    const tracking = data.tracking;
+    const riwayat = Array.isArray(tracking.history) ? tracking.history : [];
+    hasil.innerHTML = `
+      <div class="status-riwayat">Status terbaru: ${escapeHTML(tracking.status || "Belum ada status")}</div>
+      ${tracking.waybill_id ? `<p>Nomor resi: <strong>${escapeHTML(tracking.waybill_id)}</strong></p>` : ""}
+      ${tracking.link ? `<p><a href="${escapeHTML(tracking.link)}" target="_blank" rel="noopener noreferrer">Buka pelacakan di Biteship/kurir</a></p>` : ""}
+      ${riwayat.length ? `<strong>Riwayat perjalanan</strong><ul>${riwayat.slice(0, 10).map(item => {
+        const waktu = item.updated_at ? new Date(item.updated_at).toLocaleString("id-ID") : "Waktu tidak tersedia";
+        const keterangan = item.note || item.status || "Pembaruan pengiriman";
+        return `<li><strong>${escapeHTML(keterangan)}</strong><br><small>${escapeHTML(waktu)}</small></li>`;
+      }).join("")}</ul>` : "<small>Belum ada riwayat perjalanan dari kurir.</small>"}
+    `;
+  } catch (err) {
+    console.error("Lacak pengiriman error:", err);
+    hasil.textContent = err.message || "Status pengiriman belum dapat diambil.";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Perbarui Pelacakan";
+  }
 }
 
 function bukaHalamanRiwayat() {
