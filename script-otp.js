@@ -184,8 +184,9 @@ async function perbaruiStatusAkun() {
     tutupHalamanRiwayat();
   }
   if (aksesAdminDiizinkan) {
-    await muatPesananAdmin();
-    await muatProdukAdmin();
+    const namaAdmin = el("admin-nama");
+    if (namaAdmin) namaAdmin.textContent = profil?.full_name || pengguna?.email || "Administrator";
+    await Promise.all([muatPesananAdmin(), muatProdukAdmin(), muatRingkasanAdmin()]);
   }
   if (pengguna) await muatRiwayat();
 }
@@ -1120,6 +1121,40 @@ function tutupHalamanRiwayat() {
   if (profil?.role === "admin") el("panel-admin").classList.remove("hidden");
 }
 
+
+async function muatRingkasanAdmin() {
+  if (profil?.role !== "admin") return;
+  const recent = el("ringkasan-pesanan-terbaru");
+  if (recent) recent.textContent = "Memuat aktivitas pesanan...";
+  const [orderCount, productCount, products, orderValues, orders] = await Promise.all([
+    db.from("orders").select("id", { count: "exact", head: true }),
+    db.from("products").select("id", { count: "exact", head: true }).eq("is_active", true),
+    db.from("products").select("stock,is_active").eq("is_active", true),
+    db.from("orders").select("total,status"),
+    db.from("orders").select("id,customer_name,total,status,created_at").order("created_at", { ascending: false }).limit(8)
+  ]);
+  const error = orderCount.error || productCount.error || products.error || orderValues.error || orders.error;
+  if (error) {
+    console.error("Ringkasan admin gagal dimuat:", error);
+    if (recent) recent.textContent = "Ringkasan belum dapat dimuat. Periksa koneksi database dan kebijakan RLS.";
+    return;
+  }
+  const daftar = orders.data || [];
+  const stokMenipis = (products.data || []).filter(p => Number(p.stock) <= 5).length;
+  const nilaiAktif = (orderValues.data || []).reduce((total, o) => total + (o.status === "cancelled" ? 0 : Number(o.total || 0)), 0);
+  el("stat-total-pesanan").textContent = Number(orderCount.count || 0).toLocaleString("id-ID");
+  el("stat-total-produk").textContent = Number(productCount.count || 0).toLocaleString("id-ID");
+  el("stat-stok-menipis").textContent = stokMenipis.toLocaleString("id-ID");
+  el("stat-nilai-pesanan").textContent = rupiah(nilaiAktif);
+  if (!recent) return;
+  if (!daftar.length) {
+    recent.innerHTML = '<p class="pesan-produk">Belum ada pesanan masuk.</p>';
+    return;
+  }
+  recent.innerHTML = `<table class="ny-admin-table"><thead><tr><th>Pesanan</th><th>Pelanggan</th><th>Tanggal</th><th>Total</th><th>Status</th></tr></thead><tbody>${daftar.map(o => `
+    <tr><td><strong>#${escapeHTML(String(o.id).slice(0, 8))}</strong></td><td>${escapeHTML(o.customer_name || "Pelanggan")}</td><td>${new Date(o.created_at).toLocaleDateString("id-ID")}</td><td>${rupiah(o.total)}</td><td><span class="ny-status-pill ny-status-${escapeHTML(o.status || "pending")}">${escapeHTML(o.status || "pending")}</span></td></tr>`).join("")}</tbody></table>`;
+}
+
 async function muatPesananAdmin() {
   const box = el("daftar-pesanan-admin");
   const { data, error } = await db.from("orders")
@@ -1143,6 +1178,7 @@ async function muatPesananAdmin() {
       const { error } = await db.from("orders").update({ status: select.value, updated_at: new Date().toISOString() }).eq("id", select.dataset.statusOrder);
       if (error) { beriPesan(error.message, "notifikasi", true); return; }
       beriPesan("Status pesanan diperbarui.");
+      await muatRingkasanAdmin();
     });
   });
 }
@@ -1330,6 +1366,9 @@ function pilihTabAdmin(namaTab) {
   document.querySelectorAll("[data-admin-panel]").forEach(panel => {
     panel.classList.toggle("hidden", panel.dataset.adminPanel !== namaTab);
   });
+  if (namaTab === "ringkasan") muatRingkasanAdmin();
+  if (namaTab === "pesanan") muatPesananAdmin();
+  if (namaTab === "produk") muatProdukAdmin();
 }
 
 function pasangEvent() {
@@ -1337,6 +1376,9 @@ function pasangEvent() {
     tombol.addEventListener("click", () => pilihTabAdmin(tombol.dataset.adminTab));
   });
   pilihTabAdmin("ringkasan");
+  el("refresh-ringkasan")?.addEventListener("click", muatRingkasanAdmin);
+  el("refresh-pesanan")?.addEventListener("click", muatPesananAdmin);
+  document.querySelectorAll("[data-buka-pesanan]").forEach(b => b.addEventListener("click", () => pilihTabAdmin("pesanan")));
   el("tombol-masuk").addEventListener("click", bukaAuth);
   el("tombol-keluar").addEventListener("click", prosesKeluar);
   el("tombol-riwayat").addEventListener("click", bukaHalamanRiwayat);

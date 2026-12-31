@@ -220,3 +220,45 @@ img{max-width:100%;display:block}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* N/Y FASHION PREMIUM ADMIN WORKSPACE */
+.ny-admin{max-width:1440px;min-height:720px;margin:34px auto 64px;padding:0;display:grid;grid-template-columns:245px minmax(0,1fr);background:#f8f7f4;border:1px solid #e9e5de;border-radius:14px;overflow:hidden;box-shadow:0 22px 65px rgba(40,35,31,.12)}
+.ny-admin.hidden{display:none!important}
+.ny-admin-sidebar{display:flex;flex-direction:column;min-height:100%;padding:28px 18px;background:#211f1c;color:#f8f5ef}
+.ny-admin-brand{display:flex;flex-direction:column;gap:2px;padding:2px 12px 34px}
+.ny-admin-brand span{font-family:'Playfair Display',serif;font-size:34px;line-height:1;letter-spacing:4px}
+.ny-admin-brand small{font-size:9px;letter-spacing:3px;color:#c6a987;font-weight:700}
+.ny-admin-caption,.ny-eyebrow{font-size:9px;letter-spacing:2px;font-weight:700;color:#9a8975}
+.ny-admin-caption{padding:0 12px 12px}
+.ny-admin-nav{display:grid;gap:7px}
+.ny-admin-link{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border:1px solid transparent;border-radius:7px;background:transparent;color:#d8d1c7;text-align:left;font-size:12px;font-weight:600;transition:.2s}
+.ny-admin-link span{width:19px;text-align:center;font-size:17px;color:#c6a987}
+.ny-admin-link:hover,.ny-admin-link.aktif{background:#38332d;border-color:#51463a;color:#fff}
+.ny-admin-link.aktif{box-shadow:inset 3px 0 #c6a987}
+.ny-admin-sidebar-foot{margin-top:auto;padding:22px 10px 0;color:#b9afa2;font-size:10px;line-height:1.7}
+.ny-admin-live-dot{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#76a783;box-shadow:0 0 0 4px rgba(118,167,131,.12)}
+.ny-admin-main{min-width:0}
+.ny-admin-topbar{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:24px 34px;background:#fff;border-bottom:1px solid #eee9e2}
+.ny-admin-topbar h2{margin-top:4px;font-family:'Playfair Display',serif;font-size:25px;font-weight:600}
+.ny-admin-user{display:flex;align-items:center;gap:10px}
+.ny-admin-avatar{display:grid;place-items:center;width:39px;height:39px;border-radius:50%;background:#e9dfd1;color:#5e4937;font-family:'Playfair Display',serif;font-weight:700}
+.ny-admin-user strong,.ny-admin-user small{display:block}.ny-admin-user strong{font-size:11px}.ny-admin-user small{font-size:10px;color:#8b8177}
+.ny-admin-content{padding:30px 34px 38px}
+.ny-admin-welcome{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:22px}
+.ny-admin-welcome h3,.ny-admin-section-head h3{margin-top:5px;font-family:'Playfair Display',serif;font-size:25px;font-weight:600}
+.ny-admin-welcome p{margin-top:4px;color:#81786e;font-size:12px}
+.ny-admin-refresh,.ny-admin-text-button{padding:10px 13px;border:1px solid #d8cbb9;border-radius:5px;background:#fff;color:#6b4d38;font-size:11px;font-weight:700}
+.ny-admin-refresh:hover,.ny-admin-text-button:hover{background:#f1ebe3}
+.ny-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:20px 0 32px}
+.ny-stat-card{position:relative;min-width:0;padding:19px 17px;border:1px solid #e9e2d8;border-radius:8px;background:#fff;box-shadow:0 4px 15px rgba(40,35,31,.025)}
+.ny-stat-icon{display:grid;place-items:center;width:33px;height:33px;margin-bottom:17px;border-radius:7px;background:#f1ebe3;color:#76583f;font-size:15px;font-weight:700}
+.ny-stat-card small,.ny-stat-card strong,.ny-stat-note{display:block}.ny-stat-card small{color:#80766c;font-size:10px}.ny-stat-card strong{margin:5px 0;font-size:clamp(19px,2vw,27px);line-height:1.3;overflow-wrap:anywhere}.ny-stat-note{color:#a1988e;font-size:9px}
+.ny-admin-section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:13px}.ny-admin-section-head h3{font-size:21px}
+.ny-admin-table-wrap,.ny-admin-panel-card{background:#fff;border:1px solid #e9e2d8;border-radius:8px;box-shadow:0 4px 15px rgba(40,35,31,.025)}
+.ny-admin-recent{overflow-x:auto}.ny-admin-table{width:100%;border-collapse:collapse;min-width:570px;text-align:left}.ny-admin-table th{padding:13px 15px;background:#f7f4ef;color:#887c6f;font-size:9px;letter-spacing:.8px;text-transform:uppercase}.ny-admin-table td{padding:14px 15px;border-top:1px solid #f0ece6;font-size:11px;white-space:nowrap}.ny-admin-table td strong{font-size:11px}
+.ny-status-pill{display:inline-block;padding:5px 8px;border-radius:20px;background:#f2eee8;color:#6c5b48;font-size:9px;font-weight:700}.ny-status-completed{background:#e8f2e9;color:#39734b}.ny-status-cancelled{background:#f8e9e7;color:#a33d35}.ny-status-shipped{background:#e8eff7;color:#41678c}.ny-status-processing,.ny-status-confirmed{background:#f8f0df;color:#8a672c}
+.ny-admin-panel-card{padding:23px;margin:14px 0}.ny-admin-panel-card h3{font-family:'Playfair Display',serif;font-size:21px}.ny-admin-panel-card>p{color:#82786e;font-size:12px;margin:6px 0 16px}.ny-admin-panel-card .panel-form{box-shadow:none}
+.ny-form-two{display:grid;grid-template-columns:1fr 1fr;gap:13px}.ny-admin #daftar-pesanan-admin .pesanan-card{border:1px solid #eee8df;border-radius:7px}.ny-admin #daftar-produk-admin .produk-admin-card{border:1px solid #eee8df;border-radius:7px}
+@media(max-width:900px){.ny-admin{grid-template-columns:190px minmax(0,1fr);margin:22px 12px}.ny-admin-sidebar{padding:22px 12px}.ny-admin-content{padding:24px 20px}.ny-admin-topbar{padding:20px}.ny-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.ny-admin{display:block;min-height:0;margin:14px 8px 35px;border-radius:10px}.ny-admin-sidebar{min-height:0;padding:15px 13px}.ny-admin-brand{padding:0 5px 13px}.ny-admin-brand span{font-size:25px}.ny-admin-brand small{font-size:8px}.ny-admin-caption{display:none}.ny-admin-nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.ny-admin-link{flex:0 0 auto;width:auto;gap:6px;padding:10px 11px;font-size:10px;white-space:nowrap}.ny-admin-link span{font-size:13px;width:auto}.ny-admin-sidebar-foot{display:none}.ny-admin-topbar{padding:16px 15px}.ny-admin-topbar h2{font-size:21px}.ny-admin-avatar{width:33px;height:33px;font-size:11px}.ny-admin-user strong{max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}.ny-admin-content{padding:20px 12px 25px}.ny-admin-welcome{align-items:flex-start;flex-direction:column}.ny-admin-welcome h3{font-size:23px}.ny-admin-welcome p{font-size:11px}.ny-stat-grid{gap:9px;margin:16px 0 25px}.ny-stat-card{padding:13px 11px}.ny-stat-icon{width:29px;height:29px;margin-bottom:12px}.ny-stat-card strong{font-size:20px}.ny-stat-card small{font-size:9px}.ny-stat-note{font-size:8px}.ny-admin-section-head{align-items:flex-start;flex-direction:column}.ny-admin-section-head h3{font-size:19px}.ny-admin-panel-card{padding:15px}.ny-form-two{grid-template-columns:1fr}.ny-admin-refresh{padding:9px 11px}.ny-admin-table-wrap{margin-right:-1px}}
